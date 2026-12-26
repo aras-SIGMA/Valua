@@ -1,16 +1,16 @@
 {
   "version": "1.0.0",
   "releaseDate": "2027-01-24",
-  "notice": "Build aplikasi belum dirilis. Tombol unduh dinonaktifkan sampai file final dan checksum SHA-256 tersedia di folder ini.",
+  "notice": "Android 1.0.0 sudah tersedia di domain resmi ini. Versi Windows menyusul setelah build final dan checksum SHA-256 diterbitkan.",
   "platforms": [
     {
       "platform": "android",
       "version": "1.0.0",
-      "releaseDate": "2027-01-24",
+      "releaseDate": "2026-12-26",
       "fileName": "valua-android-v1.0.0.apk",
-      "sizeBytes": 0,
-      "sha256": "",
-      "available": false,
+      "sizeBytes": 51640070,
+      "sha256": "2803939f4f353bcf1ed35e4bb6d9a6f3a6f1d94b412e339ebf1df083d54bb1b2",
+      "available": true,
       "minRequirement": "Android 8.0 (API 26) atau lebih baru",
       "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
     },

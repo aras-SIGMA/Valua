@@ -5,3 +5,9 @@ dist/
 .DS_Store
 core/rust/target/
 core/dart/.dart_tool/
+apps/android/.dart_tool/
+apps/android/build/
+apps/android/.idea/
+apps/android/*.iml
+apps/android/android/.gradle/
+apps/android/android/local.properties
