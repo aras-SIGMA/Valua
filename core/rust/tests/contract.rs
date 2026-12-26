@@ -53,6 +53,19 @@ fn semua_kasus_kontrak_lulus() {
 }
 
 #[test]
+fn output_json_memakai_nama_kontrak() {
+    let contract = load_contract();
+    let calculator = HppCalculator::default();
+    let input: HppInput = serde_json::from_value(contract["cases"][0]["input"].clone()).unwrap();
+    let result = calculator.calculate(&input).unwrap();
+    let json = serde_json::to_value(&result).unwrap();
+    assert!(json.get("hppPerUnit").is_some(), "hppPerUnit harus camelCase");
+    assert!(json["totals"].get("batch").is_some(), "totals.batch harus ada");
+    assert!(json["channels"][0].get("rawPrice").is_some(), "rawPrice harus camelCase");
+    assert!(json["channels"][0].get("netReceived").is_some(), "netReceived harus camelCase");
+}
+
+#[test]
 fn semua_kasus_validasi_lulus() {
     let contract = load_contract();
     let calculator = HppCalculator::default();

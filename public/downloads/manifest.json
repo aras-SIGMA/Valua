@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "releaseDate": "2027-01-24",
-  "notice": "Android 1.0.0 sudah tersedia di domain resmi ini. Versi Windows menyusul setelah build final dan checksum SHA-256 diterbitkan.",
+  "notice": "Android & Windows 1.0.0 sudah tersedia di domain resmi ini. Unduh hanya dari sini lalu cocokkan checksum SHA-256.",
   "platforms": [
     {
       "platform": "android",
@@ -17,11 +17,11 @@
     {
       "platform": "windows",
       "version": "1.0.0",
-      "releaseDate": "2027-01-24",
+      "releaseDate": "2026-12-27",
       "fileName": "valua-windows-v1.0.0.exe",
-      "sizeBytes": 0,
-      "sha256": "",
-      "available": false,
+      "sizeBytes": 8912896,
+      "sha256": "028154d6dae453250197d801f1f4478f52cdddb37b0dea5a256b7a3be50eac31",
+      "available": true,
       "minRequirement": "Windows 10/11 64-bit + Microsoft Edge WebView2",
       "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
     }

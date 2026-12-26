@@ -30,8 +30,8 @@ interface Manifest {
 
 const INITIAL_MANIFEST: Manifest = {
   version: '1.0.0',
-  releaseDate: '2027-01-24',
-  notice: 'Build aplikasi belum dirilis. Tombol unduh dinonaktifkan sampai file final dan checksum SHA-256 tersedia.',
+  releaseDate: '2026-12-26',
+  notice: 'Memuat status rilis terbaru…',
   platforms: [],
 }
 

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Valua — HPP &amp; Harga Jual</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">V</span>
+        <span>Valua</span>
+      </div>
+      <span class="version">v1.0.0 · Offline</span>
+      <span class="topbar-spacer"></span>
+      <button class="pill pill-primary pill-sm" id="new-product">+ Produk baru</button>
+      <button class="pill pill-ghost pill-sm" id="export-btn">Ekspor</button>
+      <button class="pill pill-ghost pill-sm" id="import-btn">Impor</button>
+      <input type="file" id="import-file" accept=".json,application/json" class="hidden" />
+    </header>
+
+    <main class="layout">
+      <aside class="card" id="sidebar">
+        <div class="sidebar-head">
+          <h2>Daftar produk</h2>
+          <span class="tiny" id="product-count"></span>
+        </div>
+        <p class="sidebar-note">Data tersimpan lokal di komputer ini. Tanpa akun &amp; tanpa internet.</p>
+        <div id="product-list"></div>
+        <div class="sidebar-actions">
+          <button class="pill pill-ghost pill-sm" id="duplicate-btn">Duplikat</button>
+          <button class="pill pill-danger pill-sm" id="delete-btn">Hapus</button>
+        </div>
+      </aside>
+
+      <section id="editor"></section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -52,6 +52,7 @@ pub struct HppInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HppTotals {
     pub bahan: i64,
     pub kemasan: i64,
@@ -60,6 +61,7 @@ pub struct HppTotals {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChannelResult {
     pub id: String,
     pub raw_price: f64,
@@ -69,6 +71,7 @@ pub struct ChannelResult {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HppResult {
     pub totals: HppTotals,
     pub hpp_per_unit: f64,
