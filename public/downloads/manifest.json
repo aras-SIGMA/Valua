@@ -1,0 +1,29 @@
+{
+  "version": "1.0.0",
+  "releaseDate": "2027-01-24",
+  "notice": "Build aplikasi belum dirilis. Tombol unduh dinonaktifkan sampai file final dan checksum SHA-256 tersedia di folder ini.",
+  "platforms": [
+    {
+      "platform": "android",
+      "version": "1.0.0",
+      "releaseDate": "2027-01-24",
+      "fileName": "valua-android-v1.0.0.apk",
+      "sizeBytes": 0,
+      "sha256": "",
+      "available": false,
+      "minRequirement": "Android 8.0 (API 26) atau lebih baru",
+      "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
+    },
+    {
+      "platform": "windows",
+      "version": "1.0.0",
+      "releaseDate": "2027-01-24",
+      "fileName": "valua-windows-v1.0.0.exe",
+      "sizeBytes": 0,
+      "sha256": "",
+      "available": false,
+      "minRequirement": "Windows 10/11 64-bit + Microsoft Edge WebView2",
+      "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
+    }
+  ]
+}

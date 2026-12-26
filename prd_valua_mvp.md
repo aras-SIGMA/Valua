@@ -6,6 +6,7 @@
 * **Tanggal:** 26 Desember 2026
 * **Target Rilis:** 24 Januari 2027 (siklus 4 minggu)
 * **Status:** Siap Eksekusi Teknis
+* **Visual Resmi:** `valua-visual.figcraft` (FigCraft, desktop 1440 + mobile 360), mengikuti design token di `design.md`; pratinjau: `public/preview-desktop.png`, `public/preview-mobile.png`
 
 > **Catatan Perubahan dari v1.1:** Web **tidak lagi** berisi kalkulator, AI Smart Paste, atau penyimpanan produk. Seluruh fungsi kalkulasi berpindah ke aplikasi **Android (`.apk`)** dan **Windows (`.exe`)** karena pelaku UMKM lebih banyak memakai HP dan laptop daripada membuka web app. Website kini berperan sebagai **halaman profil produk, dokumentasi lengkap, dan pusat unduhan resmi** yang dikelola di hosting sendiri.
 
