@@ -126,6 +126,7 @@ Minimal 10 pertanyaan yang menjawab keraguan umum, misalnya:
 * Apa arti tanda kuning `perlu_cek` pada hasil AI?
 * Bagaimana cara memindahkan produk ke HP/laptop lain? (Ekspor/Impor JSON)
 * Bagaimana cara instalasi `.apk` di Android / `.exe` di Windows? Apakah aman?
+* Apakah Windows saya bisa menjalankan Valua? (Perlu Windows 10/11 + Microsoft Edge WebView2 yang umumnya sudah terpasang)
 * Bagaimana cara memperbarui aplikasi ke versi terbaru?
 * Bagaimana cara mencadangkan data agar tidak hilang saat HP diganti atau cache dibersihkan?
 
@@ -133,7 +134,7 @@ Minimal 10 pertanyaan yang menjawab keraguan umum, misalnya:
 * Dua kartu utama: **Android (`.apk`)** dan **Windows (`.exe`)**, masing-masing menampilkan:
   * Nama file, nomor versi, tanggal rilis, ukuran file, dan **SHA-256 checksum** (bisa disalin).
   * Status: **Tersedia** (tombol unduh aktif) atau **Segera Tersedia** (tombol nonaktif + keterangan jelas, bukan tautan palsu).
-  * Persyaratan minimum (mis. Android versi minimum; Windows versi minimum & arsitektur).
+  * Persyaratan minimum (Android versi minimum; Windows 10/11 + arsitektur + WebView2 untuk Tauri).
 * **Instruksi instalasi** yang spesifik:
   * Android: unduh `.apk` → buka file → izinkan "Instal aplikasi dari sumber ini" bila diminta → selesai; catatan bahwa ini instalasi langsung dari situs resmi, bukan Play Store.
   * Windows: unduh `.exe` → jalankan → bila muncul peringatan SmartScreen, pilih *More info → Run anyway* hanya jika checksum cocok dengan yang tertera di halaman.
@@ -183,6 +184,22 @@ Field minimum per platform:
 ## 5. Ringkasan Aplikasi yang Didokumentasikan (Android & Windows)
 
 Bagian ini menjadi dasar akurasi konten web. Implementasi aplikasi itself berada di luar cakupan halaman web ini.
+
+### Tech Stack Aplikasi
+
+| Platform | Stack | Catatan Rilis & Instalasi |
+| :--- | :--- | :--- |
+| **Android** | **Flutter (Dart)** | Build `.apk` release yang sudah di-*sign*; dipasang langsung dari situs resmi (perlu izin *Install unknown apps*). |
+| **Windows** | **Tauri (Rust shell + WebView2 UI)** | Build installer `.exe`; memerlukan Microsoft Edge WebView2 (terpasang bawaan pada Windows 10/11). Perlu dicantumkan di persyaratan minimum & FAQ. |
+
+Kedua stack menghasilkan paket unduhan yang ringan, sehingga **static hosting + `/downloads/` (Bagian 4) sudah mencukupi** untuk MVP tanpa VPS maupun object storage khusus.
+
+### Kontrak Perhitungan Bersama (Golden Test)
+Karena logika HPP dan *reverse pricing* diimplementasikan di **dua bahasa yang berbeda** (Dart dan Rust), keduanya wajib diuji terhadap satu set *fixture* JSON yang sama (`contracts/hpp_cases.json`): berisi kasus input (bahan, kemasan, overhead, jumlah output, target untung, preset kanal, toggle PPN 11%, pembulatan) beserta nilai expected output (HPP/unit, harga per kanal, status peringatan margin).
+
+* Tidak dipakai berbagi kode lintas bahasa (FFI/NDK) pada MVP agar toolchain tetap sederhana; yang dibagikan adalah **spesifikasi angka yang terverifikasi**.
+* Setiap perubahan rumus, konversi satuan, atau aturan pembulatan wajib memperbarui *fixture* ini **dan** dokumentasi contoh hitung di halaman web dalam satu rilis.
+* Target: 100% kasus *fixture* lulus di Flutter maupun di Rust sebelum versi apa pun ditandai `available: true` di `manifest.json`.
 
 ### Fungsi Inti
 * **HPP per unit:**
