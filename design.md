@@ -28,7 +28,7 @@
 | `color-link` | `#7FB2FF` | Inline links and secondary text actions |
 | `color-focus` | `#7FB2FF` | Keyboard focus ring |
 | `color-accent-gradient` | `linear-gradient(90deg, #19B8FF, #2D5BFF 50%, #7B4BFF 78%, #A855F7)` | Ambient glow, decorative emphasis |
-| `color-accent-label-gradient` | `linear-gradient(90deg, #7FB2FF, #C7B8FF)` | Gradient-clipped eyebrow / kick labels |
+| `color-accent-label-gradient` | `linear-gradient(90deg, #7FB2FF, #A9D2FF)` | Subtle blue gradient-clipped version / status labels |
 | `color-accent-badge-gradient` | `linear-gradient(90deg, #5B6CFF, #A855F7)` | Gradient pill badges |
 | `color-status-success` | `#30D158` | Positive indicators, checkmarks |
 | `color-status-warning` | `#FF9F0A` | Caution indicators |
