@@ -1,0 +1,7 @@
+name: valua_hpp_core
+description: Logika inti HPP dan reverse pricing Valua (murni Dart, tanpa dependensi).
+version: 1.0.0
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+dev_dependencies:
+  test: ^1.31.0

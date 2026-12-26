@@ -1,0 +1,11 @@
+[package]
+name = "valua-hpp-core"
+version = "1.0.0"
+edition = "2021"
+description = "Logika inti HPP dan reverse pricing Valua untuk Tauri (Rust murni)."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

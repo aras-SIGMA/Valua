@@ -3,3 +3,5 @@ dist/
 *.tsbuildinfo
 *.local
 .DS_Store
+core/rust/target/
+core/dart/.dart_tool/
