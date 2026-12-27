@@ -169,12 +169,12 @@ Aplikasi memakai struktur kartu bertumpuk dan tab bawah dari referensi UI mobile
 | `app-inset` | `#EFF3EE` | Field input & baris biaya inset |
 | `app-ink` | `#101612` | Judul & teks utama |
 | `app-muted` | `#5A665E` | Teks sekunder (≈ 6:1 di atas putih) |
-| `app-green` | `#0B8A5B` | Warna utama: CTA, label field, tab aktif, indikator aman (≈ 4.6:1 di atas putih) |
-| `app-green-deep` | `#076B46` | State tekan / penekanan |
-| `app-green-soft` | `#E2F4EA` | Tint kartu aman & tab aktif |
+| `app-green` | `#0B8A5B` | Warna utama: isi CTA (19px bold), angka besar, brand mark (4,37:1 di atas putih) |
+| `app-green-deep` | `#076B46` | Teks kecil di atas putih / `app-green-soft` (6,56:1 / 5,74:1), state tekan |
+| `app-green-soft` | `#E2F4EA` | Tint kartu aman, chip & tab aktif |
 | `app-green-bright` | `#16C47F` | Aksen brand mark & progress |
 | `app-danger` | `#D43F3A` | Peringatan margin & hapus |
-| `app-warning` | `#C27416` | Penanda `perlu_cek` |
+| `app-warning` | `#9A570C` | Penanda `perlu_cek` (5,06:1 di atas `app-warning-soft`) |
 
 - **Susunan**: judul halaman 28–32px weight 800 → kartu "Batch & target" → kartu "Daftar biaya (n)" dengan baris inline (nama, jumlah + stepper `−`/`+`, satuan, harga) → CTA pill hijau penuh → tab bawah 4 item.
 - **Kanal**: hasil per kanal tampil sebagai baris ringkas di bawah CTA; uang bersih di bawah `HPP × 1,15` diberi teks peringatan, bukan hanya warna.

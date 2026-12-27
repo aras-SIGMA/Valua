@@ -20,7 +20,7 @@
   --green-soft: #e2f4ea;
   --green-bright: #16c47f;
   --danger: #d43f3a;
-  --warning: #c27416;
+  --warning: #9a570c;
   --warning-soft: #fdf2df;
   --r-card: 24px;
   --r-ctrl: 12px;
@@ -57,7 +57,7 @@ button { cursor: pointer; }
   background: linear-gradient(135deg, #16c47f, #0b8a5b);
   display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 17px;
 }
-.version { font-size: 12px; font-weight: 700; color: var(--green); background: var(--green-soft); padding: 4px 10px; border-radius: 999px; }
+.version { font-size: 12px; font-weight: 700; color: var(--green-deep); background: var(--green-soft); padding: 4px 10px; border-radius: 999px; }
 .topbar-product { color: var(--muted); font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
 .topbar-spacer { flex: 1; }
 
@@ -66,12 +66,13 @@ button { cursor: pointer; }
   min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid transparent;
   font-weight: 700; font-size: 15px;
 }
-.pill-primary { background: var(--green); color: #fff; width: 100%; }
+.pill-primary { background: var(--green); color: #fff; width: 100%; font-size: 19px; }
 .pill-primary:hover { background: var(--green-deep); }
-.pill-ghost { background: var(--inset); color: var(--green); border-color: var(--inset-border); }
+.pill-ghost { background: var(--inset); color: var(--green-deep); border-color: var(--inset-border); }
 .pill-ghost:hover { background: var(--green-soft); }
 .pill-danger { background: #fdecea; color: var(--danger); }
 .pill-sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.pill-primary.pill-sm { background: var(--green-deep); }
 
 #view {
   flex: 1;
@@ -83,7 +84,9 @@ button { cursor: pointer; }
 }
 .page-title { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
 .page-sub { margin: 6px 0 20px; color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 10px; }
-.category-chip { background: var(--green-soft); color: var(--green); font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.identity-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 14px; }
+.identity-row .grow { flex: 1; margin: 0; }
+.identity-row .category-field { width: 180px; margin: 0; }
 
 .card {
   background: var(--card);
@@ -96,7 +99,7 @@ button { cursor: pointer; }
 .card h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .section-desc { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
-.field-label { display: block; color: var(--green); font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.field-label { display: block; color: var(--green-deep); font-size: 12px; font-weight: 700; margin-bottom: 6px; }
 .tiny { color: var(--muted); font-size: 12px; }
 .muted { color: var(--muted); font-size: 13px; }
 .safe { color: var(--green); }
@@ -104,10 +107,10 @@ button { cursor: pointer; }
 .warning { color: var(--warning); }
 .alert { margin-top: 12px; font-size: 13px; line-height: 1.45; }
 .hpp-amount { font-size: 38px; font-weight: 800; letter-spacing: -0.04em; margin: 4px 0 2px; }
-.tag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--green); }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--green-deep); }
 
 label.field { display: block; margin-bottom: 12px; }
-label.field > span { display: block; color: var(--green); font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+label.field > span { display: block; color: var(--green-deep); font-size: 12px; font-weight: 700; margin-bottom: 6px; }
 input, select, textarea {
   width: 100%; min-width: 0; max-width: 100%;
   background: var(--inset); border: 1px solid var(--inset-border);
@@ -129,19 +132,23 @@ textarea { resize: vertical; min-height: 92px; }
   color: var(--green); font-size: 20px; font-weight: 700; line-height: 1;
 }
 .stepper button:hover { background: var(--green-soft); }
-.stepper .val { flex: 1; text-align: center; font-weight: 800; font-size: 16px; }
+.stepper input.val {
+  flex: 1; width: 100%; min-width: 0; border: 0; background: transparent;
+  text-align: center; font-weight: 800; font-size: 16px; padding: 0; outline: none;
+}
+.stepper input.val:focus { box-shadow: none; }
 
 .cost-row { background: var(--inset); border: 1px solid var(--inset-border); border-radius: var(--r-ctrl); padding: 12px; margin-bottom: 10px; }
 .cost-row-top { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
 .cost-row-top .grow { flex: 1; margin: 0; }
 .cost-row-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
 .icon-btn { width: 42px; height: 42px; flex: none; border-radius: var(--r-ctrl); border: 0; background: #fdecea; color: var(--danger); font-size: 18px; }
-.group-label { color: var(--green); font-size: 13px; font-weight: 700; margin: 12px 0 8px; }
+.group-label { color: var(--green-deep); font-size: 13px; font-weight: 700; margin: 12px 0 8px; }
 .group-label:first-of-type { margin-top: 0; }
 
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { padding: 9px 16px; border-radius: 999px; border: 1px solid var(--inset-border); background: var(--inset); color: var(--muted); font-weight: 700; font-size: 14px; }
-.chip.selected { background: var(--green-soft); color: var(--green); border-color: var(--green); }
+.chip.selected { background: var(--green-soft); color: var(--green-deep); border-color: var(--green); }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; }
 .switch-row input { width: 20px; height: 20px; accent-color: var(--green); flex: none; }
 
@@ -155,7 +162,7 @@ textarea { resize: vertical; min-height: 92px; }
 .channel-row.warn { background: var(--warning-soft); border-color: rgba(212, 63, 58, 0.45); }
 .channel-name { font-weight: 700; font-size: 14px; }
 .channel-sub { color: var(--muted); font-size: 12px; }
-.channel-price { font-weight: 800; font-size: 16px; text-align: right; color: var(--green); }
+.channel-price { font-weight: 800; font-size: 16px; text-align: right; color: var(--green-deep); }
 .channel-row.warn .channel-price, .channel-row.warn .channel-sub, .channel-row.warn .channel-name { color: var(--danger); }
 .channel-actions .pill { min-height: 32px; padding: 0 12px; font-size: 12px; }
 
@@ -169,7 +176,7 @@ textarea { resize: vertical; min-height: 92px; }
 .product-item.active { border-color: var(--green); background: var(--green-soft); }
 .product-item .name { font-weight: 800; font-size: 16px; margin-bottom: 4px; }
 .product-item .meta { color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
-.product-item .hpp { color: var(--green); font-weight: 800; }
+.product-item .hpp { color: var(--green-deep); font-weight: 800; }
 
 .draft-list { display: grid; gap: 8px; margin: 14px 0; }
 .draft { padding: 12px 14px; border-radius: var(--r-ctrl); background: var(--inset); border: 1px solid var(--inset-border); }
@@ -192,12 +199,13 @@ textarea { resize: vertical; min-height: 92px; }
 }
 .tab .glyph { font-size: 20px; line-height: 1.1; }
 .tab:hover { background: var(--inset); }
-.tab.active { background: var(--green-soft); color: var(--green); }
+.tab.active { background: var(--green-soft); color: var(--green-deep); }
 
 dialog {
   border: 1px solid var(--card-border); border-radius: var(--r-card);
   padding: 24px; background: var(--card); color: var(--ink);
   box-shadow: 0 18px 48px rgba(16, 22, 18, 0.16);
+  max-height: 86vh; overflow-y: auto;
 }
 dialog::backdrop { background: rgba(16, 22, 18, 0.38); }
 dialog h2 { margin: 0 0 14px; font-size: 19px; font-weight: 800; }
@@ -225,6 +233,8 @@ dialog h2 { margin: 0 0 14px; font-size: 19px; font-weight: 800; }
   .topbar-product { display: none; }
   #view { padding: 16px 14px 28px; }
   .grid-4 { grid-template-columns: 1fr 1fr; }
+  .identity-row { flex-wrap: wrap; }
+  .identity-row .category-field { width: 100%; }
   .channel-row { grid-template-columns: minmax(0, 1fr) auto; }
   .channel-row .channel-actions { grid-column: 1 / -1; }
   .tab { min-width: 76px; padding: 8px 10px; }

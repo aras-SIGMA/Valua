@@ -32,21 +32,42 @@ class CalcTab extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  product.name,
+                child: TextFormField(
+                  key: const Key('product-name'),
+                  initialValue: product.name,
                   style: const TextStyle(color: ValuaTheme.muted, fontSize: 14),
-                  overflow: TextOverflow.ellipsis,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama produk',
+                    labelStyle: TextStyle(color: ValuaTheme.greenDeep, fontSize: 11, fontWeight: FontWeight.w700),
+                    isDense: true,
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onChanged: (v) => onUpdate(product.copyWith(name: v)),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                 decoration: BoxDecoration(
                   color: ValuaTheme.greenSoft,
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(
-                  product.category,
-                  style: const TextStyle(color: ValuaTheme.green, fontSize: 11, fontWeight: FontWeight.w700),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    key: const Key('product-category'),
+                    value: productCategories.contains(product.category) ? product.category : 'Lainnya',
+                    isDense: true,
+                    iconSize: 16,
+                    dropdownColor: ValuaTheme.card,
+                    style: const TextStyle(color: ValuaTheme.greenDeep, fontSize: 11, fontWeight: FontWeight.w700),
+                    items: productCategories
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) onUpdate(product.copyWith(category: v));
+                    },
+                  ),
                 ),
               ),
             ],
@@ -91,7 +112,7 @@ class CalcTab extends StatelessWidget {
               style: const TextStyle(color: ValuaTheme.danger, fontSize: 13, height: 1.4),
             )
           else
-            const Text('Margin aman di semua kanal ✓', style: TextStyle(color: ValuaTheme.green, fontSize: 13, fontWeight: FontWeight.w700)),
+            const Text('Margin aman di semua kanal ✓', style: TextStyle(color: ValuaTheme.greenDeep, fontSize: 13, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -110,6 +131,7 @@ class CalcTab extends StatelessWidget {
                   flex: 3,
                   child: QuantityStepper(
                     key: const Key('output-stepper'),
+                    fieldKey: const Key('output-qty'),
                     value: product.outputQuantity,
                     step: product.outputUnit == 'porsi' || product.outputUnit == 'pcs' ? 1 : 0.5,
                     onChanged: (v) => onUpdate(product.copyWith(outputQuantity: v)),
@@ -147,7 +169,7 @@ class CalcTab extends StatelessWidget {
                         side: const BorderSide(color: ValuaTheme.insetBorder),
                         backgroundColor: ValuaTheme.inset,
                         labelStyle: TextStyle(
-                          color: product.roundingStep == step ? ValuaTheme.green : ValuaTheme.muted,
+                          color: product.roundingStep == step ? ValuaTheme.greenDeep : ValuaTheme.muted,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -182,7 +204,7 @@ class CalcTab extends StatelessWidget {
           SectionTitle('Daftar biaya (${product.costLines.length})'),
           const SizedBox(height: 14),
           for (final entry in groups) ...[
-            Text(entry.$2, style: const TextStyle(color: ValuaTheme.green, fontSize: 13, fontWeight: FontWeight.w700)),
+            Text(entry.$2, style: const TextStyle(color: ValuaTheme.greenDeep, fontSize: 13, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             for (var i = 0; i < product.costLines.length; i++) ...[
               if (product.costLines[i].group == entry.$1) ...[
@@ -262,6 +284,7 @@ class CalcTab extends StatelessWidget {
                 Expanded(
                   flex: 3,
                   child: QuantityStepper(
+                    fieldKey: ValueKey('line-$index-qty'),
                     value: line.quantity,
                     step: line.unit == 'g' || line.unit == 'ml' || line.unit == 'cm' ? 50 : 1,
                     onChanged: (v) => _replace(index, _with(line,quantity: v)),

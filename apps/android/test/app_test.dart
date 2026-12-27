@@ -1,7 +1,9 @@
 import 'dart:convert';
-import 'dart:ui' show Size;
+import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart' show Key, Scrollable, ScrollableState;
+import 'package:cross_file/cross_file.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:valua/main.dart';
@@ -69,6 +71,21 @@ void main() {
       }
     }
 
+    Future<void> reveal(WidgetTester tester, Finder target) async {
+      try {
+        await tester.scrollUntilVisible(target, 300, scrollable: find.byType(Scrollable).first);
+      } catch (_) {}
+      await tester.pumpAndSettle();
+    }
+
+    String fieldText(WidgetTester tester, Finder field) =>
+        tester.state<FormFieldState<String>>(field).value ?? '';
+
+    Future<void> openTab(WidgetTester tester, String label) async {
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(label)));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('menampilkan contoh produk dan HPP Rp 8.500', (tester) async {
       setMobileViewport(tester);
       await tester.pumpWidget(const ValuaApp());
@@ -103,5 +120,139 @@ void main() {
       expect(find.text('Perbandingan kanal'), findsOneWidget);
       expect(find.textContaining('Rp 16.500'), findsOneWidget);
     });
+
+    testWidgets('mengubah nama dan kategori produk tersimpan di daftar produk', (tester) async {
+      setMobileViewport(tester);
+      await tester.pumpWidget(const ValuaApp());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('product-name')), 'Kopi Susu Baru');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('product-category')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jasa').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Produk'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kopi Susu Baru'), findsOneWidget);
+      expect(find.textContaining('Jasa ·'), findsWidgets);
+    });
+
+    testWidgets('mengganti produk memperbarui field biaya tanpa menyisakan data lama', (tester) async {
+      setMobileViewport(tester);
+      await tester.pumpWidget(const ValuaApp());
+      await tester.pumpAndSettle();
+      await reveal(tester, find.byKey(const ValueKey('line-0-name')));
+      expect(fieldText(tester, find.byKey(const ValueKey('line-0-name'))), 'Kopi bubuk');
+
+      await openTab(tester, 'Produk');
+      await tester.tap(find.text('Buka').last);
+      await tester.pumpAndSettle();
+      await reveal(tester, find.byKey(const ValueKey('line-0-name')));
+
+      expect(fieldText(tester, find.byKey(const ValueKey('line-0-name'))), 'Kain kanvas');
+      final state = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      state.position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, find.byKey(const Key('target-net'))), '25000');
+    });
+
+    testWidgets('jumlah biaya bisa diketik tepat untuk satuan gram', (tester) async {
+      setMobileViewport(tester);
+      await tester.pumpWidget(const ValuaApp());
+      await tester.pumpAndSettle();
+
+      await reveal(tester, find.byKey(const ValueKey('line-0-qty')));
+      await tester.enterText(find.byKey(const ValueKey('line-0-qty')), '250');
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      final saved = ProductStorage.parseBackup('{"schemaVersion":"1.0.0","products":${prefs.getString('valua_products_v1')}}');
+      expect(saved.first.costLines.first.quantity, 250);
+    });
+
+    testWidgets('menghapus semua produk tidak memunculkan contoh lagi saat dibuka ulang', (tester) async {
+      setMobileViewport(tester);
+      await tester.pumpWidget(const ValuaApp());
+      await tester.pumpAndSettle();
+
+      for (var i = 0; i < 2; i++) {
+        await openTab(tester, 'Produk');
+        await tester.tap(find.byTooltip('Hapus').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Hapus').last);
+        await tester.pumpAndSettle();
+      }
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('valua_products_v1'), '[]');
+
+      await tester.pumpWidget(const ValuaApp());
+      await tester.pumpAndSettle();
+      final reopened = await SharedPreferences.getInstance();
+      expect(reopened.getString('valua_products_v1'), '[]');
+    });
+
+    testWidgets('impor ke daftar kosong langsung menampilkan produk yang diimpor', (tester) async {
+      setMobileViewport(tester);
+      SharedPreferences.setMockInitialValues({'valua_products_v1': '[]'});
+      FilePickerPlatform.instance = _FakePicker(
+        jsonEncode({
+          'schemaVersion': '1.0.0',
+          'exportedAt': 123456,
+          'products': [Product.sampleKopiSusu().toJson()],
+        }),
+      );
+
+      await tester.pumpWidget(const ValuaApp());
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Data');
+      await tester.tap(find.text('Impor backup'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 produk berhasil diimpor.'), findsOneWidget);
+      await openTab(tester, 'Hitung');
+      expect(find.text('Rp 8.500'), findsOneWidget);
+    });
   });
+}
+
+class _FakePicker extends FilePickerPlatform {
+  _FakePicker(this.raw);
+  final String raw;
+
+  @override
+  Future<List<PlatformFile>> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    return [_FakePlatformFile(raw)];
+  }
+}
+
+final class _FakePlatformFile extends PlatformFile {
+  _FakePlatformFile(this.raw);
+  final String raw;
+
+  @override
+  String get name => 'valua-backup.json';
+  @override
+  Uri get uri => Uri.parse('file:///valua-backup.json');
+  @override
+  XFile get xFile => XFile.fromData(Uint8List.fromList(utf8.encode(raw)), name: name);
+  @override
+  int? lengthSync() => utf8.encode(raw).length;
+  @override
+  Future<int?> length() async => lengthSync();
+  @override
+  Future<Uint8List> readAsBytes() async => Uint8List.fromList(utf8.encode(raw));
+  @override
+  Stream<Uint8List> readAsByteStream() => Stream.value(Uint8List.fromList(utf8.encode(raw)));
 }

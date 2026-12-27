@@ -43,15 +43,11 @@ class _ValuaHomeState extends State<ValuaHome> {
 
   Future<void> _load() async {
     try {
-      var products = await _storage.load();
-      if (products.isEmpty) {
-        products = [Product.sampleKopiSusu(), Product.sampleTotebag()];
-        await _storage.save(products);
-      }
+      final products = await _storage.load();
       if (!mounted) return;
       setState(() {
         _products = products;
-        _selectedId = products.first.id;
+        _selectedId = products.isNotEmpty ? products.first.id : null;
         _loading = false;
       });
       _recompute();
@@ -203,6 +199,8 @@ class _ValuaHomeState extends State<ValuaHome> {
         }
       }
       await _persist(next);
+      setState(() => _selectedId ??= next.firstOrNull?.id);
+      _recompute();
       _snack('${imported.length} produk berhasil diimpor.');
     } on StorageException catch (e) {
       _snack(e.message);
@@ -372,6 +370,7 @@ class _ValuaHomeState extends State<ValuaHome> {
                 children: [
                   if (p != null)
                     CalcTab(
+                      key: ValueKey('calc-${p.id}'),
                       product: p,
                       result: _result,
                       error: _error,
@@ -383,6 +382,7 @@ class _ValuaHomeState extends State<ValuaHome> {
                     const SizedBox.shrink(),
                   if (p != null)
                     ChannelsTab(
+                      key: ValueKey('channels-${p.id}'),
                       product: p,
                       result: _result,
                       error: _error,
@@ -434,7 +434,7 @@ class _ValuaHomeState extends State<ValuaHome> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(color: ValuaTheme.greenSoft, borderRadius: BorderRadius.circular(999)),
-                          child: const Text('Aktif', style: TextStyle(color: ValuaTheme.green, fontSize: 11, fontWeight: FontWeight.w700)),
+                          child: const Text('Aktif', style: TextStyle(color: ValuaTheme.greenDeep, fontSize: 11, fontWeight: FontWeight.w700)),
                         ),
                     ],
                   ),
@@ -514,7 +514,7 @@ class _ValuaHomeState extends State<ValuaHome> {
               children: [
                 SectionTitle('Tentang Valua'),
                 SizedBox(height: 8),
-                Text('Valua 1.0.0 · Gratis untuk UMKM', style: TextStyle(color: ValuaTheme.green, fontSize: 13, fontWeight: FontWeight.w700)),
+                Text('Valua 1.0.0 · Gratis untuk UMKM', style: TextStyle(color: ValuaTheme.greenDeep, fontSize: 13, fontWeight: FontWeight.w700)),
                 SizedBox(height: 4),
                 Text('Hitung HPP per unit, konversi satuan, dan bandingkan harga per kanal penjualan secara offline.',
                     style: TextStyle(color: ValuaTheme.muted, fontSize: 13, height: 1.45)),

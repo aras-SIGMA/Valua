@@ -189,15 +189,33 @@ async function recompute() {
   state.error = state.result ? null : 'Periksa input produk.';
 }
 
+function dangerSummary() {
+  const r = state.result;
+  const warnings = r ? r.channels.filter((c) => c.warning).length : 0;
+  return Boolean(state.error || warnings > 0);
+}
+
+function syncTabs() {
+  document.querySelectorAll('.tab').forEach((b) => {
+    const active = b.dataset.tab === state.tab;
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+}
+
 function refreshFragments() {
   const topbar = document.getElementById('topbar-product');
   const p = currentProduct();
   if (topbar) topbar.textContent = p ? p.name || 'Tanpa nama' : '';
   const summary = document.getElementById('summary-card');
-  if (summary && state.tab === 'hitung') summary.replaceChildren(...headlineChildren());
+  if (summary && state.tab === 'hitung') {
+    summary.replaceChildren(...headlineChildren());
+    summary.classList.toggle('danger-border', dangerSummary());
+  }
   const channels = document.getElementById('channels-card');
   if (channels && state.tab === 'kanal') channels.replaceChildren(...channelSectionChildren());
-  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
+  syncTabs();
 }
 
 function render() {
@@ -206,7 +224,7 @@ function render() {
   const topbar = document.getElementById('topbar-product');
   const p = currentProduct();
   if (topbar) topbar.textContent = p ? p.name || 'Tanpa nama' : '';
-  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
+  syncTabs();
   if (state.tab === 'hitung') view.append(...hitungChildren());
   else if (state.tab === 'kanal') view.append(...kanalChildren());
   else if (state.tab === 'produk') view.append(...produkChildren());
@@ -220,7 +238,9 @@ function headlineChildren() {
   return [
     el('span', { class: 'tag', text: `HPP per ${p.outputUnit || 'unit'}` }),
     el('div', { class: 'hpp-amount', text: r ? rupiahDesimal(r.hppPerUnit) : '—' }),
-    el('div', { class: 'tiny', text: `Total batch ${r ? rupiah(r.totals.batch) : '—'}` }),
+    el('div', { class: 'tiny', text: r
+      ? `Total batch ${rupiah(r.totals.batch)} · Bahan ${rupiah(r.totals.bahan)} · Kemasan ${rupiah(r.totals.kemasan)} · Overhead ${rupiah(r.totals.overhead)}`
+      : 'Total batch —' }),
     state.error
       ? el('div', { class: 'alert danger', text: state.error })
       : warnings
@@ -234,18 +254,29 @@ function formatQty(value) {
   return val === Math.round(val) ? String(Math.round(val)) : String(Math.round(val * 100) / 100).replace('.', ',');
 }
 
-function stepperNode(value, step, dataset) {
-  let val = Number(value) || 0;
-  const valNode = el('span', { class: 'val', text: formatQty(val) });
+function qtyStep(unit) {
+  return unit === 'g' || unit === 'ml' || unit === 'cm' ? 50 : 1;
+}
+
+function outputStep(unit) {
+  return unit === 'porsi' || unit === 'pcs' ? 1 : 0.5;
+}
+
+function stepperNode(value, step, dataset, label = 'Jumlah') {
+  const valNode = el('input', {
+    type: 'number', step: 'any', min: '0', class: 'val',
+    'aria-label': label, value: formatQty(value).replace(',', '.'), dataset,
+  });
   const change = (delta) => {
-    val = Math.max(0, Math.round((val + delta) * 1000) / 1000);
-    valNode.textContent = formatQty(val);
-    applyDataset(dataset, val);
+    const current = Number(valNode.value) || 0;
+    const next = Math.max(0, Math.round((current + delta) * 1000) / 1000);
+    valNode.value = formatQty(next).replace(',', '.');
+    applyDataset(dataset, next);
   };
   return el('div', { class: 'stepper' }, [
-    el('button', { type: 'button', 'aria-label': 'Kurangi', text: '−', onclick: () => change(-step) }),
+    el('button', { type: 'button', 'aria-label': `Kurangi ${label}`, text: '−', onclick: () => change(-step) }),
     valNode,
-    el('button', { type: 'button', 'aria-label': 'Tambah', text: '+', onclick: () => change(step) }),
+    el('button', { type: 'button', 'aria-label': `Tambah ${label}`, text: '+', onclick: () => change(step) }),
   ]);
 }
 
@@ -276,19 +307,26 @@ function unitSelect(value, dataset, label = 'Satuan') {
 function hitungChildren() {
   const p = currentProduct();
   if (!p) return [el('h1', { class: 'page-title', text: 'Belum ada produk' })];
-  const step = p.outputUnit === 'porsi' || p.outputUnit === 'pcs' ? 1 : 0.5;
+  const step = outputStep(p.outputUnit);
   return [
     el('h1', { class: 'page-title', text: 'Hitung HPP' }),
-    el('div', { class: 'page-sub' }, [
-      el('span', { text: p.name || 'Tanpa nama' }),
-      el('span', { class: 'category-chip', text: p.category }),
+    el('div', { class: 'identity-row' }, [
+      el('label', { class: 'field grow' }, [
+        el('span', { text: 'Nama produk' }),
+        el('input', { type: 'text', value: p.name, dataset: { field: 'name' } }),
+      ]),
+      el('label', { class: 'field category-field' }, [
+        el('span', { text: 'Kategori' }),
+        el('select', { dataset: { field: 'category' } }, CATEGORIES.map((c) =>
+          el('option', { value: c, selected: c === p.category, text: c }))),
+      ]),
     ]),
     el('div', { class: `card${state.error ? ' danger-border' : ''}`, id: 'summary-card' }, headlineChildren()),
     el('div', { class: 'card' }, [
       el('div', { class: 'section-head' }, [el('h2', { text: 'Batch & target' })]),
       el('span', { class: 'field-label', text: 'Jumlah output per batch' }),
       el('div', { class: 'grid-2' }, [
-        stepperNode(p.outputQuantity, step, { field: 'outputQuantity' }),
+        stepperNode(p.outputQuantity, step, { field: 'outputQuantity' }, 'Jumlah output'),
         unitSelect(p.outputUnit, { field: 'outputUnit' }, 'Satuan output'),
       ]),
       el('label', { class: 'field', style: 'margin-top:12px' }, [
@@ -343,7 +381,7 @@ function hitungChildren() {
 
 function costLineNode(index, line) {
   const sub = el('span', { class: 'tiny', id: `subtotal-${index}`, text: `± ${rupiah(line.quantity * line.unitPrice)}` });
-  const step = line.unit === 'g' || line.unit === 'ml' || line.unit === 'cm' ? 50 : 1;
+  const step = qtyStep(line.unit);
   return el('div', { class: 'cost-row' }, [
     el('div', { class: 'cost-row-top' }, [
       el('label', { class: 'field grow' }, [
@@ -356,7 +394,7 @@ function costLineNode(index, line) {
       }),
     ]),
     el('div', { class: 'grid-2' }, [
-      stepperNode(line.quantity, step, { line: index, prop: 'quantity' }),
+      stepperNode(line.quantity, step, { line: index, prop: 'quantity' }, `Jumlah ${line.name}`),
       unitSelect(line.unit, { line: index, prop: 'unit' }, 'Satuan'),
     ]),
     el('div', { class: 'grid-4', style: 'margin-top:10px' }, [
@@ -378,7 +416,7 @@ function channelSectionChildren() {
     const r = byId.get(ch.id);
     const warn = Boolean(r?.warning);
     const cls = warn ? 'warn' : r && r.price > 0 ? 'safe' : '';
-    list.append(el('div', { class: `channel-row ${cls}` }, [
+    list.append(el('div', { class: `channel-row ${cls}`, dataset: { action: 'edit-channel', id: ch.id } }, [
       el('div', {}, [
         el('div', { class: 'channel-name', text: ch.label }),
         el('div', {
@@ -389,8 +427,7 @@ function channelSectionChildren() {
       el('div', { class: 'channel-price', text: r ? rupiah(r.price) : '—' }),
       el('div', { class: 'channel-actions' }, [
         el('button', {
-          type: 'button', class: 'pill pill-ghost pill-sm',
-          dataset: { action: 'edit-channel', id: ch.id }, text: 'Ubah tarif',
+          type: 'button', class: 'pill pill-ghost pill-sm', text: 'Ubah tarif',
         }),
       ]),
     ]));
@@ -585,6 +622,10 @@ function showPasteSheet() {
 }
 
 async function showCalculatingAndChannels() {
+  if (state.error) {
+    toast(state.error, true);
+    return;
+  }
   const dialog = el('dialog', { class: 'calc-dialog', style: 'max-width:320px;width:86%' }, [
     el('div', { class: 'spinner', 'aria-hidden': 'true' }),
     el('div', { style: 'font-weight:800;font-size:17px', text: 'Menghitung…' }),
@@ -619,7 +660,7 @@ function openChannelDialog(ch) {
             p.updatedAt = Date.now();
             await persist();
             await recompute();
-            render();
+            refreshFragments();
           }
           dialog.close();
         },
@@ -671,15 +712,20 @@ document.getElementById('view').addEventListener('input', async (event) => {
       ? target.value : Number(target.value) || 0;
     const sub = document.getElementById(`subtotal-${index}`);
     if (sub) sub.textContent = `± ${rupiah(p.costLines[index].quantity * p.costLines[index].unitPrice)}`;
+    if (prop === 'unit') {
+      const stepper = target.closest('.cost-row')?.querySelector('.stepper');
+      if (stepper) stepper.replaceWith(stepperNode(p.costLines[index].quantity,
+        qtyStep(p.costLines[index].unit), { line: index, prop: 'quantity' }, `Jumlah ${p.costLines[index].name}`));
+    }
   } else if (ds.field) {
     const field = ds.field;
     p[field] = ['name', 'category', 'outputUnit'].includes(field)
       ? target.value
       : field === 'ppnOnCommission' ? target.checked : Number(target.value) || 0;
-    if (field === 'outputQuantity' || field === 'outputUnit') {
+    if (field === 'outputUnit') {
       const stepper = document.querySelector('#view .card .stepper');
       if (stepper) stepper.replaceWith(stepperNode(p.outputQuantity,
-        p.outputUnit === 'porsi' || p.outputUnit === 'pcs' ? 1 : 0.5, { field: 'outputQuantity' }));
+        outputStep(p.outputUnit), { field: 'outputQuantity' }, 'Jumlah output'));
     }
   } else {
     return;
@@ -692,12 +738,12 @@ document.getElementById('view').addEventListener('input', async (event) => {
 
 document.getElementById('view').addEventListener('change', (event) => {
   const t = event.target;
-  if (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'number') {
+  if (t.tagName === 'SELECT' || t.type === 'checkbox') {
     t.dispatchEvent(new Event('input', { bubbles: true }));
   }
 });
 
-document.getElementById('view').addEventListener('click', async (event) => {
+document.body.addEventListener('click', async (event) => {
   const btn = event.target.closest('[data-action]');
   if (!btn) return;
   const p = currentProduct();
@@ -754,6 +800,7 @@ document.getElementById('view').addEventListener('click', async (event) => {
     await persist();
     await recompute();
     render();
+    btn.closest('dialog')?.close();
     toast(`${p.costLines.length} baris biaya kini ada. Periksa baris perlu_cek.`);
   } else if (action === 'edit-channel') {
     const ch = p.channels.find((c) => c.id === btn.dataset.id);

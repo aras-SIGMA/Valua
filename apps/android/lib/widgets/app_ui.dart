@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Kartu putih bertumpuk di atas kanvas terang.
 class AppCard extends StatelessWidget {
   final Widget child;
   final Color? borderColor;
@@ -35,7 +34,7 @@ class FieldLabel extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 6),
         child: Text(
           text,
-          style: const TextStyle(color: ValuaTheme.green, fontSize: 12, fontWeight: FontWeight.w700),
+          style: const TextStyle(color: ValuaTheme.greenDeep, fontSize: 12, fontWeight: FontWeight.w700),
         ),
       );
 }
@@ -59,12 +58,12 @@ class SectionTitle extends StatelessWidget {
       );
 }
 
-/// Stepper angka dengan tombol −/+ yang ramah sentuhan.
 class QuantityStepper extends StatelessWidget {
   final double value;
   final ValueChanged<double> onChanged;
   final double step;
   final double min;
+  final Key? fieldKey;
 
   const QuantityStepper({
     super.key,
@@ -72,6 +71,7 @@ class QuantityStepper extends StatelessWidget {
     required this.onChanged,
     this.step = 1,
     this.min = 0,
+    this.fieldKey,
   });
 
   void _change(double delta) {
@@ -94,21 +94,26 @@ class QuantityStepper extends StatelessWidget {
         ),
         child: Row(
           children: [
-            _stepButton(Icons.remove, () => _change(-step)),
+            _stepButton(Icons.remove, 'Kurangi', () => _change(-step)),
             Expanded(
-              child: Text(
-                _label,
+              child: TextFormField(
+                key: fieldKey,
+                initialValue: _label,
                 textAlign: TextAlign.center,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 style: const TextStyle(color: ValuaTheme.ink, fontSize: 16, fontWeight: FontWeight.w800),
+                decoration: const InputDecoration(isDense: true, border: InputBorder.none, contentPadding: EdgeInsets.zero),
+                onChanged: (v) => onChanged(double.tryParse(v.replaceAll(',', '.')) ?? 0),
               ),
             ),
-            _stepButton(Icons.add, () => _change(step)),
+            _stepButton(Icons.add, 'Tambah', () => _change(step)),
           ],
         ),
       );
 
-  Widget _stepButton(IconData icon, VoidCallback onTap) => Semantics(
+  Widget _stepButton(IconData icon, String label, VoidCallback onTap) => Semantics(
         button: true,
+        label: label,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(ValuaTheme.radiusControl),

@@ -81,7 +81,7 @@ class ChannelsTab extends StatelessWidget {
               style: const TextStyle(color: ValuaTheme.danger, fontSize: 13, height: 1.4),
             )
           else
-            const Text('Margin aman di semua kanal ✓', style: TextStyle(color: ValuaTheme.green, fontSize: 13, fontWeight: FontWeight.w700)),
+            const Text('Margin aman di semua kanal ✓', style: TextStyle(color: ValuaTheme.greenDeep, fontSize: 13, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -119,7 +119,7 @@ class ChannelsTab extends StatelessWidget {
           trailing: Text(
             res == null ? '—' : ValuaTheme.rupiah(res.price.toDouble()),
             style: TextStyle(
-              color: warning ? ValuaTheme.danger : ValuaTheme.green,
+              color: warning ? ValuaTheme.danger : ValuaTheme.greenDeep,
               fontSize: 16,
               fontWeight: FontWeight.w800,
             ),

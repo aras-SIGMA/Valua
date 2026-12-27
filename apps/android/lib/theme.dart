@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Token visual aplikasi Android & Windows dari design.md §8.
 abstract final class ValuaTheme {
   static const Color canvas = Color(0xFFF6F8F5);
   static const Color card = Color(0xFFFFFFFF);
@@ -13,7 +12,7 @@ abstract final class ValuaTheme {
   static const Color greenSoft = Color(0xFFE2F4EA);
   static const Color greenBright = Color(0xFF16C47F);
   static const Color danger = Color(0xFFD43F3A);
-  static const Color warning = Color(0xFFC27416);
+  static const Color warning = Color(0xFF9A570C);
   static const Color warningSoft = Color(0xFFFDF2DF);
 
   static const double radiusCard = 24;
@@ -50,8 +49,8 @@ abstract final class ValuaTheme {
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           hintStyle: const TextStyle(color: muted, fontSize: 15),
-          labelStyle: const TextStyle(color: green, fontSize: 13, fontWeight: FontWeight.w700),
-          floatingLabelStyle: const TextStyle(color: green, fontSize: 13, fontWeight: FontWeight.w700),
+          labelStyle: const TextStyle(color: greenDeep, fontSize: 13, fontWeight: FontWeight.w700),
+          floatingLabelStyle: const TextStyle(color: greenDeep, fontSize: 13, fontWeight: FontWeight.w700),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(radiusControl),
             borderSide: const BorderSide(color: insetBorder),
@@ -99,13 +98,13 @@ abstract final class ValuaTheme {
             foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(54),
             shape: const StadiumBorder(),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
             backgroundColor: inset,
-            foregroundColor: green,
+            foregroundColor: greenDeep,
             side: const BorderSide(color: insetBorder),
             minimumSize: const Size.fromHeight(50),
             shape: const StadiumBorder(),
@@ -116,12 +115,12 @@ abstract final class ValuaTheme {
           backgroundColor: card,
           indicatorColor: greenSoft,
           labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-                color: states.contains(WidgetState.selected) ? green : muted,
+                color: states.contains(WidgetState.selected) ? greenDeep : muted,
                 fontSize: 12,
                 fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w600,
               )),
           iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-                color: states.contains(WidgetState.selected) ? green : muted,
+                color: states.contains(WidgetState.selected) ? greenDeep : muted,
                 size: 22,
               )),
           height: 70,
