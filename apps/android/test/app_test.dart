@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' show Size;
 
-import 'package:flutter/widgets.dart' show ListView, Offset, Scrollable, ScrollableState;
+import 'package:flutter/widgets.dart' show Key, Scrollable, ScrollableState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:valua/main.dart';
@@ -61,36 +61,46 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
+    Future<void> scrollToEnd(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        final state = tester.state<ScrollableState>(find.byType(Scrollable).first);
+        state.position.jumpTo(state.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+    }
+
     testWidgets('menampilkan contoh produk dan HPP Rp 8.500', (tester) async {
       setMobileViewport(tester);
       await tester.pumpWidget(const ValuaApp());
       await tester.pumpAndSettle();
 
+      expect(find.text('Hitung HPP'), findsOneWidget);
       expect(find.text('Kopi Susu 1 Liter'), findsOneWidget);
       expect(find.textContaining('Rp 8.500'), findsWidgets);
-      expect(find.text('Produk baru'), findsOneWidget);
+      await scrollToEnd(tester);
+      expect(find.text('Hitung & lihat kanal'), findsOneWidget);
+      expect(find.text('Hitung'), findsOneWidget);
+      expect(find.text('Kanal'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.tap(find.text('Produk'));
       await tester.pumpAndSettle();
       expect(find.text('Totebag Kanvas Custom'), findsOneWidget);
     });
 
-    testWidgets('membuka editor dan melihat perbandingan kanal', (tester) async {
+    testWidgets('menekan CTA menampilkan modal menghitung lalu perbandingan kanal', (tester) async {
       setMobileViewport(tester);
       await tester.pumpWidget(const ValuaApp());
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView), const Offset(0, -600));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Buka').first);
+      await scrollToEnd(tester);
+      await tester.tap(find.byKey(const Key('calculate-button')));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Menghitung…'), findsOneWidget);
       await tester.pumpAndSettle();
 
-      expect(find.text('Edit Produk'), findsOneWidget);
-      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
-      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
-      await tester.pumpAndSettle();
-      expect(find.text('Perbandingan harga per kanal'), findsOneWidget);
+      expect(find.text('Harga per kanal'), findsOneWidget);
+      expect(find.text('Perbandingan kanal'), findsOneWidget);
       expect(find.textContaining('Rp 16.500'), findsOneWidget);
     });
   });

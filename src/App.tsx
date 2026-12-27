@@ -693,7 +693,7 @@ function DownloadCard({ item, onCopied }: { item: ManifestPlatform; onCopied: ()
       aria-labelledby={`dl-${item.platform}`}
     >
       <span
-        className={`tag self-start ${isAndroid ? 'bg-[#12301D] text-success' : 'bg-[#182B52] text-link'}`}
+        className={`tag self-start ${isAndroid ? 'bg-[#12301D] text-success' : 'bg-[#0D2A20] text-link'}`}
       >
         {item.platform}
       </span>

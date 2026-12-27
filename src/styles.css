@@ -9,7 +9,7 @@
   --color-surface-overlay-soft: rgba(10, 11, 16, 0.55);
   --color-surface-border: rgba(255, 255, 255, 0.08);
   --color-surface-inset: rgba(255, 255, 255, 0.06);
-  --color-surface-inset-strong: rgba(127, 178, 255, 0.55);
+  --color-surface-inset-strong: rgba(62, 224, 155, 0.55);
   --color-main: #F5F5F7;
   --color-secondary: rgba(245, 245, 247, 0.64);
   --color-subtle: rgba(245, 245, 247, 0.58);
@@ -17,13 +17,13 @@
   --color-inverse-ink: #050608;
   --color-primary: #F5F5F7;
   --color-primary-hover: #FFFFFF;
-  --color-link: #7FB2FF;
-  --color-focus: #7FB2FF;
-  --color-success: #30D158;
+  --color-link: #3EE09B;
+  --color-focus: #3EE09B;
+  --color-success: #2ED98E;
   --color-warning: #FF9F0A;
   --color-danger: #FF453A;
   --color-code-bg: #000000;
-  --color-step: #4A58F0;
+  --color-step: #0B8A5B;
   --font-sans: "Inter Variable", Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, Consolas, monospace;
   --radius-card: 30px;
@@ -34,9 +34,9 @@
 
 :root {
   color-scheme: dark;
-  --color-accent-gradient: linear-gradient(90deg, #19B8FF, #2D5BFF 50%, #7B4BFF 78%, #A855F7);
-  --color-accent-label-gradient: linear-gradient(90deg, #7FB2FF, #A9D2FF);
-  --color-accent-badge-gradient: linear-gradient(90deg, #5B6CFF, #A855F7);
+  --color-accent-gradient: linear-gradient(90deg, #0B8A5B, #16C47F 50%, #3EE09B 78%, #A7F3D0);
+  --color-accent-label-gradient: linear-gradient(90deg, #3EE09B, #A7F3D0);
+  --color-accent-badge-gradient: linear-gradient(90deg, #0B8A5B, #3EE09B);
 }
 
 html {
@@ -54,7 +54,7 @@ body {
 }
 
 ::selection {
-  background: rgba(127, 178, 255, 0.3);
+  background: rgba(62, 224, 155, 0.3);
   color: var(--color-main);
 }
 

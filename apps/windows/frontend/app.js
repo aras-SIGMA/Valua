@@ -24,6 +24,7 @@ const CHANNEL_DEFAULTS = [
 const state = {
   products: [],
   selectedId: null,
+  tab: 'hitung',
   result: null,
   error: null,
   hppCache: new Map(),
@@ -169,111 +170,99 @@ function toast(message, isError = false) {
 async function persist() {
   try {
     await invoke('write_store', { contents: JSON.stringify(state.products) });
-    const status = document.getElementById('save-status');
-    if (status) status.textContent = 'Tersimpan otomatis';
   } catch (e) {
     toast(String(e), true);
   }
 }
 
 async function recompute() {
+  state.hppCache = new Map();
   for (const p of state.products) {
     try {
-      const r = await invoke('calculate_hpp', { input: toHppInput(p) });
-      state.hppCache.set(p.id, r);
+      state.hppCache.set(p.id, await invoke('calculate_hpp', { input: toHppInput(p) }));
     } catch {
       state.hppCache.delete(p.id);
     }
   }
   const p = currentProduct();
-  if (!p) return;
-  state.result = state.hppCache.get(p.id) || null;
+  state.result = p ? state.hppCache.get(p.id) || null : null;
   state.error = state.result ? null : 'Periksa input produk.';
-  renderSummary();
-  renderChannels();
-  renderProductList();
 }
 
-function renderProductList() {
-  const container = document.getElementById('product-list');
-  container.replaceChildren();
-  document.getElementById('product-count').textContent = `${state.products.length} item`;
-  for (const p of state.products) {
-    const cached = state.hppCache.get(p.id);
-    const hppText = cached && p.outputQuantity > 0
-      ? `${rupiahDesimal(cached.hppPerUnit)} / ${p.outputUnit}` : 'Periksa input';
-    const btn = el('button', {
-      type: 'button',
-      class: `product-item${p.id === state.selectedId ? ' active' : ''}`,
-      dataset: { action: 'select-product', id: p.id },
-    }, [
-      el('div', { class: 'name', text: p.name || 'Tanpa nama' }),
-      el('div', { class: 'meta' }, [
-        el('span', { text: p.category }),
-        el('span', { class: 'hpp', text: hppText }),
-      ]),
-    ]);
-    container.append(btn);
-  }
+function refreshFragments() {
+  const topbar = document.getElementById('topbar-product');
+  const p = currentProduct();
+  if (topbar) topbar.textContent = p ? p.name || 'Tanpa nama' : '';
+  const summary = document.getElementById('summary-card');
+  if (summary && state.tab === 'hitung') summary.replaceChildren(...headlineChildren());
+  const channels = document.getElementById('channels-card');
+  if (channels && state.tab === 'kanal') channels.replaceChildren(...channelSectionChildren());
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
 }
 
-function renderSummary() {
-  const host = document.getElementById('summary-card');
-  if (!host) return;
+function render() {
+  const view = document.getElementById('view');
+  view.replaceChildren();
+  const topbar = document.getElementById('topbar-product');
+  const p = currentProduct();
+  if (topbar) topbar.textContent = p ? p.name || 'Tanpa nama' : '';
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
+  if (state.tab === 'hitung') view.append(...hitungChildren());
+  else if (state.tab === 'kanal') view.append(...kanalChildren());
+  else if (state.tab === 'produk') view.append(...produkChildren());
+  else view.append(...dataChildren());
+}
+
+function headlineChildren() {
   const p = currentProduct();
   const r = state.result;
   const warnings = r ? r.channels.filter((c) => c.warning).length : 0;
-  host.className = `card${state.error || warnings ? ' danger-border' : ''}`;
-  if (state.error || warnings) host.style.borderColor = 'rgba(255,69,58,0.55)';
-  else host.style.borderColor = '';
-  host.replaceChildren(
-    el('span', { class: 'tag', text: `HPP PER ${(p.outputUnit || 'UNIT').toUpperCase()}` }),
+  return [
+    el('span', { class: 'tag', text: `HPP per ${p.outputUnit || 'unit'}` }),
     el('div', { class: 'hpp-amount', text: r ? rupiahDesimal(r.hppPerUnit) : '—' }),
-    el('div', { class: 'tiny', text: `Total batch ${r ? rupiah(r.totals.batch) : '—'} · Bahan ${r ? rupiah(r.totals.bahan) : '—'} · Kemasan ${r ? rupiah(r.totals.kemasan) : '—'} · Overhead ${r ? rupiah(r.totals.overhead) : '—'}` }),
+    el('div', { class: 'tiny', text: `Total batch ${r ? rupiah(r.totals.batch) : '—'}` }),
     state.error
       ? el('div', { class: 'alert danger', text: state.error })
       : warnings
         ? el('div', { class: 'alert danger', text: `${warnings} kanal punya uang bersih di bawah HPP + 15%. Naikkan target atau cek komisi.` })
         : el('div', { class: 'alert safe', text: 'Margin aman di semua kanal ✓' }),
-  );
+  ];
 }
 
-function renderChannels() {
-  const host = document.getElementById('channels-card');
-  if (!host) return;
+function formatQty(value) {
+  const val = Number(value) || 0;
+  return val === Math.round(val) ? String(Math.round(val)) : String(Math.round(val * 100) / 100).replace('.', ',');
+}
+
+function stepperNode(value, step, dataset) {
+  let val = Number(value) || 0;
+  const valNode = el('span', { class: 'val', text: formatQty(val) });
+  const change = (delta) => {
+    val = Math.max(0, Math.round((val + delta) * 1000) / 1000);
+    valNode.textContent = formatQty(val);
+    applyDataset(dataset, val);
+  };
+  return el('div', { class: 'stepper' }, [
+    el('button', { type: 'button', 'aria-label': 'Kurangi', text: '−', onclick: () => change(-step) }),
+    valNode,
+    el('button', { type: 'button', 'aria-label': 'Tambah', text: '+', onclick: () => change(step) }),
+  ]);
+}
+
+async function applyDataset(ds, value) {
   const p = currentProduct();
-  const byId = new Map((state.result?.channels || []).map((r) => [r.id, r]));
-  const list = el('div', { class: 'channel-list' });
-  for (const ch of p.channels) {
-    const r = byId.get(ch.id);
-    const warn = Boolean(r?.warning);
-    const cls = warn ? 'warn' : r && r.price > 0 ? 'safe' : '';
-    const row = el('div', { class: `channel-row ${cls}` }, [
-      el('div', {}, [
-        el('div', { class: 'channel-name', text: ch.label }),
-        el('div', {
-          class: 'channel-sub',
-          text: `${Math.round(ch.commissionRate * 100)}% + ${rupiah(ch.fixedFee)}${r ? ` · bersih ${rupiah(r.netReceived)}` : ''}`,
-        }),
-      ]),
-      el('div', { class: 'channel-price', text: r ? rupiah(r.price) : '—' }),
-      el('div', { class: 'channel-actions' }, [
-        el('button', {
-          type: 'button', class: 'pill pill-ghost pill-sm',
-          dataset: { action: 'edit-channel', id: ch.id },
-          text: 'Ubah tarif',
-        }),
-      ]),
-    ]);
-    list.append(row);
+  if (!p) return;
+  if (ds.line !== undefined) {
+    p.costLines[Number(ds.line)][ds.prop] = value;
+    const sub = document.getElementById(`subtotal-${ds.line}`);
+    if (sub) sub.textContent = `± ${rupiah(p.costLines[Number(ds.line)].quantity * p.costLines[Number(ds.line)].unitPrice)}`;
+  } else if (ds.field) {
+    p[ds.field] = value;
   }
-  host.replaceChildren(
-    el('div', { class: 'section-head' }, [
-      el('h2', { class: 'section-title', text: 'Perbandingan harga per kanal' }),
-    ]),
-    el('p', { class: 'section-desc', text: 'Harga dihitung dari target uang bersih + komisi + biaya tetap + PPN (jika aktif), lalu dibulatkan ke atas.' }),
-    list,
-  );
+  p.updatedAt = Date.now();
+  await persist();
+  await recompute();
+  refreshFragments();
 }
 
 function unitSelect(value, dataset, label = 'Satuan') {
@@ -284,8 +273,77 @@ function unitSelect(value, dataset, label = 'Satuan') {
   ]);
 }
 
+function hitungChildren() {
+  const p = currentProduct();
+  if (!p) return [el('h1', { class: 'page-title', text: 'Belum ada produk' })];
+  const step = p.outputUnit === 'porsi' || p.outputUnit === 'pcs' ? 1 : 0.5;
+  return [
+    el('h1', { class: 'page-title', text: 'Hitung HPP' }),
+    el('div', { class: 'page-sub' }, [
+      el('span', { text: p.name || 'Tanpa nama' }),
+      el('span', { class: 'category-chip', text: p.category }),
+    ]),
+    el('div', { class: `card${state.error ? ' danger-border' : ''}`, id: 'summary-card' }, headlineChildren()),
+    el('div', { class: 'card' }, [
+      el('div', { class: 'section-head' }, [el('h2', { text: 'Batch & target' })]),
+      el('span', { class: 'field-label', text: 'Jumlah output per batch' }),
+      el('div', { class: 'grid-2' }, [
+        stepperNode(p.outputQuantity, step, { field: 'outputQuantity' }),
+        unitSelect(p.outputUnit, { field: 'outputUnit' }, 'Satuan output'),
+      ]),
+      el('label', { class: 'field', style: 'margin-top:12px' }, [
+        el('span', { text: 'Target uang bersih per unit (Rp)' }),
+        el('input', { type: 'number', step: 'any', min: '0', value: p.targetNet, dataset: { field: 'targetNet' } }),
+      ]),
+      el('span', { class: 'field-label', text: 'Pembulatan harga ke atas' }),
+      el('div', { class: 'chip-row' }, [500, 1000].map((s) =>
+        el('button', {
+          type: 'button', class: `chip${Number(p.roundingStep) === s ? ' selected' : ''}`,
+          dataset: { action: 'rounding', step: String(s) }, text: `Rp ${s}`,
+        }))),
+      el('div', { class: 'switch-row' }, [
+        el('div', {}, [
+          el('div', { style: 'font-weight:700', text: 'PPN 11% atas komisi' }),
+          el('div', { class: 'tiny', text: 'Bila kanal memungut PPN atas potongan.' }),
+        ]),
+        el('input', { type: 'checkbox', checked: p.ppnOnCommission, dataset: { field: 'ppnOnCommission' } }),
+      ]),
+    ]),
+    el('div', { class: 'card' }, [
+      el('div', { class: 'section-head' }, [
+        el('h2', { text: `Daftar biaya (${p.costLines.length})` }),
+        el('button', {
+          type: 'button', class: 'pill pill-ghost pill-sm',
+          dataset: { action: 'add-line', group: 'bahan' }, text: '+ Tambah biaya',
+        }),
+      ]),
+      ...GROUPS.flatMap((g) => {
+        const indexes = p.costLines.map((line, i) => (line.group === g.id ? i : -1)).filter((i) => i >= 0);
+        return [
+          el('div', { class: 'group-label', text: g.title }),
+          ...indexes.map((i) => costLineNode(i, p.costLines[i])),
+          ...(indexes.length ? [] : [el('p', { class: 'tiny', text: 'Belum ada baris.' })]),
+        ];
+      }),
+    ]),
+    el('div', { class: 'card' }, [
+      el('div', { class: 'section-head' }, [el('h2', { text: 'Tempel catatan belanja' })]),
+      el('p', { class: 'section-desc', text: 'Pemroses lokal (offline) membuat draf biaya. Baris yang tidak pasti ditandai perlu_cek.' }),
+      el('button', {
+        type: 'button', class: 'pill pill-ghost pill-sm',
+        dataset: { action: 'paste-sheet' }, text: 'Tempel & buat draf',
+      }),
+    ]),
+    el('button', {
+      type: 'button', class: 'pill pill-primary',
+      dataset: { action: 'calculate' }, text: 'Hitung & lihat kanal',
+    }),
+  ];
+}
+
 function costLineNode(index, line) {
   const sub = el('span', { class: 'tiny', id: `subtotal-${index}`, text: `± ${rupiah(line.quantity * line.unitPrice)}` });
+  const step = line.unit === 'g' || line.unit === 'ml' || line.unit === 'cm' ? 50 : 1;
   return el('div', { class: 'cost-row' }, [
     el('div', { class: 'cost-row-top' }, [
       el('label', { class: 'field grow' }, [
@@ -297,159 +355,124 @@ function costLineNode(index, line) {
         dataset: { action: 'remove-line', index: String(index) }, text: '×',
       }),
     ]),
-    el('div', { class: 'grid-4' }, [
-      el('label', { class: 'field' }, [
-        el('span', { text: 'Jumlah' }),
-        el('input', { type: 'number', step: 'any', min: '0', value: line.quantity, dataset: { line: index, prop: 'quantity' } }),
-      ]),
-      el('label', { class: 'field' }, [
-        el('span', { text: 'Satuan' }),
-        el('select', { dataset: { line: index, prop: 'unit' } },
-          (UNITS.includes(line.unit) ? UNITS : [line.unit, ...UNITS]).map((u) =>
-            el('option', { value: u, selected: u === line.unit, text: u }))),
-      ]),
-      el('label', { class: 'field' }, [
+    el('div', { class: 'grid-2' }, [
+      stepperNode(line.quantity, step, { line: index, prop: 'quantity' }),
+      unitSelect(line.unit, { line: index, prop: 'unit' }, 'Satuan'),
+    ]),
+    el('div', { class: 'grid-4', style: 'margin-top:10px' }, [
+      el('label', { class: 'field', style: 'margin:0' }, [
         el('span', { text: 'Harga satuan (Rp)' }),
         el('input', { type: 'number', step: 'any', min: '0', value: line.unitPrice, dataset: { line: index, prop: 'unitPrice' } }),
       ]),
-      el('label', { class: 'field' }, [
-        el('span', { text: 'per satuan' }),
-        el('select', { dataset: { line: index, prop: 'priceUnit' } },
-          (UNITS.includes(line.priceUnit) ? UNITS : [line.priceUnit, ...UNITS]).map((u) =>
-            el('option', { value: u, selected: u === line.priceUnit, text: u }))),
-      ]),
+      unitSelect(line.priceUnit, { line: index, prop: 'priceUnit' }, 'per satuan'),
     ]),
     el('div', { class: 'cost-row-foot' }, [el('span', { text: 'Perkiraan (belum konversi)' }), sub]),
   ]);
 }
 
-function renderCostSection(group) {
+function channelSectionChildren() {
   const p = currentProduct();
-  const indexes = p.costLines.map((line, i) => (line.group === group.id ? i : -1)).filter((i) => i >= 0);
-  const body = el('div', {}, indexes.length
-    ? indexes.map((i) => costLineNode(i, p.costLines[i]))
-    : [el('p', { class: 'tiny', text: 'Belum ada baris.' })]);
-  return el('div', { class: 'card' }, [
-    el('div', { class: 'section-head' }, [
-      el('h2', { class: 'section-title', text: group.title }),
-      el('button', {
-        type: 'button', class: 'pill pill-ghost pill-sm',
-        dataset: { action: 'add-line', group: group.id }, text: '+ Tambah',
-      }),
-    ]),
-    body,
-  ]);
-}
-
-function renderPasteResult() {
-  const host = document.getElementById('paste-result');
-  if (!host) return;
-  host.replaceChildren();
-  if (state.pasteError) {
-    host.append(el('div', { class: 'alert danger', text: state.pasteError }));
-    return;
-  }
-  const drafts = state.pasteDraft;
-  if (!drafts || !drafts.length) return;
-  host.append(el('div', { class: 'section-desc', text: `${drafts.length} baris draf · periksa baris bertanda perlu_cek sebelum ditambahkan.` }));
-  const list = el('div', { class: 'draft-list' });
-  for (const d of drafts) {
-    list.append(el('div', { class: `draft${d.needsCheck ? ' check' : ''}` }, [
-      el('div', { class: 'draft-title' }, [
-        el('span', { text: d.name }),
-        d.needsCheck ? el('span', { class: 'warning', text: 'perlu_cek' }) : null,
-      ]),
-      el('div', { class: 'draft-meta', text: `${d.quantity} ${d.unit} × ${rupiah(d.unitPrice)}/${d.priceUnit} · ${d.group}` }),
-      d.reason ? el('div', { class: 'draft-reason', text: d.reason }) : null,
-    ]));
-  }
-  host.append(list, el('button', {
-    type: 'button', class: 'pill pill-primary pill-sm',
-    dataset: { action: 'apply-paste' }, text: 'Tambahkan draf ke produk',
-  }));
-}
-
-function renderEditor() {
-  const host = document.getElementById('editor');
-  host.replaceChildren();
-  const p = currentProduct();
-  if (!p) return;
-
-  host.append(
-    el('div', { class: 'editor-head' }, [
-      el('h1', { text: p.name || 'Tanpa nama' }),
-      el('span', { class: 'status', id: 'save-status', text: 'Tersimpan otomatis' }),
-    ]),
-    el('div', { id: 'summary-card' }),
-    el('div', { class: 'card' }, [
-      el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Identitas produk' })]),
-      el('label', { class: 'field' }, [
-        el('span', { text: 'Nama produk' }),
-        el('input', { type: 'text', value: p.name, dataset: { field: 'name' } }),
-      ]),
-      el('label', { class: 'field' }, [
-        el('span', { text: 'Kategori' }),
-        el('select', { dataset: { field: 'category' } },
-          (CATEGORIES.includes(p.category) ? CATEGORIES : [p.category, ...CATEGORIES]).map((c) =>
-            el('option', { value: c, selected: c === p.category, text: c }))),
-      ]),
-    ]),
-    el('div', { class: 'card' }, [
-      el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Tempel catatan belanja' })]),
-      el('p', { class: 'section-desc', text: 'Pemroses lokal (offline) membuat draf tabel biaya. Baris yang tidak pasti ditandai perlu_cek.' }),
-      el('textarea', { id: 'paste-input', placeholder: 'Kopi bubuk 250 g @96000/kg\nGula pasir 500 g @14000/kg\nCup 10 pcs @1200/pcs' }),
-      el('div', { style: 'margin-top:12px' }, [
-        el('button', {
-          type: 'button', class: 'pill pill-ghost pill-sm',
-          dataset: { action: 'parse-paste' }, text: 'Buat draf',
+  const byId = new Map((state.result?.channels || []).map((r) => [r.id, r]));
+  const list = el('div', { class: 'channel-list' });
+  for (const ch of p.channels) {
+    const r = byId.get(ch.id);
+    const warn = Boolean(r?.warning);
+    const cls = warn ? 'warn' : r && r.price > 0 ? 'safe' : '';
+    list.append(el('div', { class: `channel-row ${cls}` }, [
+      el('div', {}, [
+        el('div', { class: 'channel-name', text: ch.label }),
+        el('div', {
+          class: 'channel-sub',
+          text: `${Math.round(ch.commissionRate * 100)}% + ${rupiah(ch.fixedFee)}${r ? ` · bersih ${rupiah(r.netReceived)}` : ''}${warn ? ' · peringatan margin' : ''}`,
         }),
       ]),
-      el('div', { id: 'paste-result' }),
-    ]),
-    ...GROUPS.map(renderCostSection),
-    el('div', { class: 'card' }, [
-      el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Output & target' })]),
-      el('div', { class: 'grid-2' }, [
-        el('label', { class: 'field' }, [
-          el('span', { text: 'Jumlah output / batch' }),
-          el('input', { type: 'number', step: 'any', min: '0', value: p.outputQuantity, dataset: { field: 'outputQuantity' } }),
-        ]),
-        unitSelect(p.outputUnit, { field: 'outputUnit' }, 'Satuan output'),
-      ]),
-      el('label', { class: 'field' }, [
-        el('span', { text: 'Target uang bersih diterima per unit (Rp)' }),
-        el('input', { type: 'number', step: 'any', min: '0', value: p.targetNet, dataset: { field: 'targetNet' } }),
-      ]),
-      el('span', { class: 'tiny', text: 'Pembulatan harga ke atas' }),
-      el('div', { class: 'chip-row', style: 'margin-top:8px' }, [500, 1000].map((step) =>
+      el('div', { class: 'channel-price', text: r ? rupiah(r.price) : '—' }),
+      el('div', { class: 'channel-actions' }, [
         el('button', {
-          type: 'button', class: `chip${p.roundingStep === step ? ' selected' : ''}`,
-          dataset: { action: 'rounding', step: String(step) }, text: `Rp ${step}`,
-        }))),
-      el('div', { class: 'switch-row' }, [
-        el('div', {}, [
-          el('div', { style: 'font-weight:600', text: 'PPN 11% atas komisi' }),
-          el('div', { class: 'tiny', text: 'Aktifkan bila kanal memungut PPN atas potongan.' }),
-        ]),
-        el('input', { type: 'checkbox', checked: p.ppnOnCommission, dataset: { field: 'ppnOnCommission' } }),
+          type: 'button', class: 'pill pill-ghost pill-sm',
+          dataset: { action: 'edit-channel', id: ch.id }, text: 'Ubah tarif',
+        }),
       ]),
-    ]),
-    el('div', { class: 'card', id: 'channels-card' }),
-    el('div', { class: 'card' }, [
-      el('button', {
-        type: 'button', class: 'pill pill-primary',
-        dataset: { action: 'copy-summary' }, text: 'Salin ringkasan',
-      }),
-      el('p', { class: 'tiny', style: 'margin:10px 0 0', text: 'Ringkasan siap ditempel ke WhatsApp atau catatan toko.' }),
-    ]),
-  );
-
-  renderSummary();
-  renderChannels();
-  renderPasteResult();
+    ]));
+  }
+  return [
+    el('div', { class: 'section-head' }, [el('h2', { text: 'Perbandingan kanal' })]),
+    el('p', { class: 'section-desc', text: 'Ketuk kanal untuk mengubah komisi dan biaya tetap sesuai tarif tokomu.' }),
+    list,
+  ];
 }
 
-// --- Pemroses catatan belanja lokal (setara dengan PasteParser di Android) ---
+function kanalChildren() {
+  const p = currentProduct();
+  if (!p) return [el('h1', { class: 'page-title', text: 'Belum ada produk' })];
+  return [
+    el('h1', { class: 'page-title', text: 'Harga per kanal' }),
+    el('div', { class: 'page-sub' }, [el('span', { text: p.name || 'Tanpa nama' })]),
+    el('div', { class: `card${state.error ? ' danger-border' : ''}`, id: 'summary-card' }, headlineChildren()),
+    el('div', { class: 'card', id: 'channels-card' }, channelSectionChildren()),
+    el('button', {
+      type: 'button', class: 'pill pill-ghost',
+      dataset: { action: 'copy-summary' }, text: 'Salin ringkasan',
+    }),
+  ];
+}
+
+function produkChildren() {
+  return [
+    el('h1', { class: 'page-title', text: 'Produk' }),
+    el('div', { class: 'page-sub', text: `${state.products.length} produk tersimpan lokal di komputer ini.` }),
+    el('button', { type: 'button', class: 'pill pill-primary', dataset: { action: 'new-product' }, text: '+ Produk baru' }),
+    el('div', { style: 'height:14px' }),
+    ...state.products.map((p) => {
+      const cached = state.hppCache.get(p.id);
+      return el('div', { class: 'product-item' }, [
+        el('div', { class: 'name' }, [
+          el('span', { text: p.name || 'Tanpa nama' }),
+          p.id === state.selectedId ? el('span', { class: 'category-chip', style: 'margin-left:8px', text: 'Aktif' }) : null,
+        ]),
+        el('div', { class: 'meta' }, [
+          el('span', { text: `${p.category} · ${p.outputQuantity} ${p.outputUnit} / batch` }),
+          el('span', { class: 'hpp', text: cached ? `${rupiahDesimal(cached.hppPerUnit)} / ${p.outputUnit}` : 'Periksa input' }),
+        ]),
+        el('div', { class: 'chip-row', style: 'margin-top:12px' }, [
+          el('button', {
+            type: 'button', class: 'pill pill-ghost pill-sm',
+            dataset: { action: 'select-product', id: p.id }, text: 'Buka',
+          }),
+          el('button', {
+            type: 'button', class: 'pill pill-ghost pill-sm',
+            dataset: { action: 'duplicate', id: p.id }, text: 'Duplikat',
+          }),
+          el('button', {
+            type: 'button', class: 'pill pill-danger pill-sm',
+            dataset: { action: 'delete', id: p.id }, text: 'Hapus',
+          }),
+        ]),
+      ]);
+    }),
+  ];
+}
+
+function dataChildren() {
+  return [
+    el('h1', { class: 'page-title', text: 'Data & cadangan' }),
+    el('div', { class: 'page-sub', text: 'Semua data tetap di komputermu. Tanpa akun, tanpa internet.' }),
+    el('div', { class: 'card' }, [
+      el('div', { class: 'section-head' }, [el('h2', { text: 'Backup JSON' })]),
+      el('p', { class: 'section-desc', text: 'Ekspor semua produk untuk disimpan di Documents/Valua, lalu impor kembali bila perlu.' }),
+      el('div', { class: 'chip-row' }, [
+        el('button', { type: 'button', class: 'pill pill-primary', style: 'width:auto', dataset: { action: 'export' }, text: 'Ekspor backup' }),
+        el('button', { type: 'button', class: 'pill pill-ghost', dataset: { action: 'import' }, text: 'Impor backup' }),
+      ]),
+    ]),
+    el('div', { class: 'card' }, [
+      el('div', { class: 'section-head' }, [el('h2', { text: 'Tentang Valua' })]),
+      el('p', { class: 'section-desc', text: 'Valua 1.0.0 · Gratis untuk UMKM' }),
+      el('p', { class: 'tiny', text: 'Hitung HPP per unit, konversi satuan, dan bandingkan harga per kanal penjualan secara offline.' }),
+    ]),
+  ];
+}
+
 const AMBIGUOUS = ['ikat', 'pak', 'secukupnya', 'sejumput', 'sedikit', '?'];
 const PACKAGING = ['cup', 'gelas', 'plastik', 'kantong', 'sedotan', 'box', 'karton', 'bubble', 'label', 'kertas', 'kemasan'];
 const OVERHEAD = ['gas', 'listrik', 'sewa', 'ongkir', 'bensin', 'air', 'es', 'transport', 'overhead'];
@@ -503,19 +526,90 @@ function parsePaste(raw) {
   return { lines, error: null };
 }
 
+function renderPasteResult(host) {
+  host.replaceChildren();
+  if (state.pasteError) {
+    host.append(el('div', { class: 'alert danger', text: state.pasteError }));
+    return;
+  }
+  const drafts = state.pasteDraft;
+  if (!drafts || !drafts.length) return;
+  host.append(el('div', { class: 'section-desc', text: `${drafts.length} baris draf · periksa baris bertanda perlu_cek sebelum ditambahkan.` }));
+  const list = el('div', { class: 'draft-list' });
+  for (const d of drafts) {
+    list.append(el('div', { class: `draft${d.needsCheck ? ' check' : ''}` }, [
+      el('div', { class: 'draft-title' }, [
+        el('span', { text: d.name }),
+        d.needsCheck ? el('span', { class: 'warning', text: 'perlu_cek' }) : null,
+      ]),
+      el('div', { class: 'draft-meta', text: `${d.quantity} ${d.unit} × ${rupiah(d.unitPrice)}/${d.priceUnit} · ${d.group}` }),
+      d.reason ? el('div', { class: 'draft-reason', text: d.reason }) : null,
+    ]));
+  }
+  host.append(list, el('button', {
+    type: 'button', class: 'pill pill-primary', style: 'width:auto',
+    dataset: { action: 'apply-paste' }, text: 'Tambahkan draf ke produk',
+  }));
+}
+
+function showPasteSheet() {
+  const dialog = el('dialog', { style: 'max-width:520px;width:92%' });
+  const textarea = el('textarea', { placeholder: 'Kopi bubuk 250 g @96000/kg\nGula pasir 500 g @14000/kg\nCup 10 pcs @1200/pcs' });
+  const result = el('div');
+  state.pasteDraft = null;
+  state.pasteError = null;
+  dialog.append(
+    el('h2', { text: 'Tempel catatan belanja' }),
+    el('p', { class: 'section-desc', text: 'Pemroses lokal (offline) membuat draf biaya. Baris yang tidak pasti ditandai perlu_cek.' }),
+    textarea,
+    el('div', { style: 'margin-top:12px' }, [
+      el('button', {
+        type: 'button', class: 'pill pill-ghost pill-sm',
+        onclick: () => {
+          const parsed = parsePaste(textarea.value);
+          state.pasteDraft = parsed.lines;
+          state.pasteError = parsed.error;
+          renderPasteResult(result);
+        },
+        text: 'Buat draf',
+      }),
+    ]),
+    result,
+    el('div', { style: 'margin-top:14px;display:flex;justify-content:flex-end' }, [
+      el('button', { type: 'button', class: 'pill pill-ghost pill-sm', onclick: () => dialog.close(), text: 'Tutup' }),
+    ]),
+  );
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+async function showCalculatingAndChannels() {
+  const dialog = el('dialog', { class: 'calc-dialog', style: 'max-width:320px;width:86%' }, [
+    el('div', { class: 'spinner', 'aria-hidden': 'true' }),
+    el('div', { style: 'font-weight:800;font-size:17px', text: 'Menghitung…' }),
+  ]);
+  document.body.append(dialog);
+  dialog.showModal();
+  await new Promise((r) => setTimeout(r, 320));
+  dialog.close();
+  dialog.remove();
+  state.tab = 'kanal';
+  render();
+}
+
 function openChannelDialog(ch) {
-  const dialog = el('dialog', { class: 'card', style: 'max-width:420px;width:92%;color:var(--main)' });
+  const dialog = el('dialog', { style: 'max-width:420px;width:92%' });
   const rate = el('input', { type: 'number', step: '0.1', min: '0', max: '99', value: Math.round(ch.commissionRate * 1000) / 10 });
   const fee = el('input', { type: 'number', step: '1', min: '0', value: ch.fixedFee });
-  const close = () => dialog.close();
   dialog.append(
-    el('h2', { class: 'section-title', text: ch.label }),
-    el('label', { class: 'field', style: 'margin-top:14px' }, [el('span', { text: 'Komisi (%)' }), rate]),
+    el('h2', { text: ch.label }),
+    el('label', { class: 'field' }, [el('span', { text: 'Komisi (%)' }), rate]),
     el('label', { class: 'field' }, [el('span', { text: 'Biaya tetap (Rp per transaksi)' }), fee]),
     el('div', { class: 'chip-row', style: 'justify-content:flex-end;margin-top:12px' }, [
-      el('button', { type: 'button', class: 'pill pill-ghost pill-sm', onclick: close, text: 'Batal' }),
+      el('button', { type: 'button', class: 'pill pill-ghost pill-sm', onclick: () => dialog.close(), text: 'Batal' }),
       el('button', {
-        type: 'button', class: 'pill pill-primary pill-sm',
+        type: 'button', class: 'pill pill-primary', style: 'width:auto',
         onclick: async () => {
           const p = currentProduct();
           const target = p.channels.find((c) => c.id === ch.id);
@@ -525,6 +619,7 @@ function openChannelDialog(ch) {
             p.updatedAt = Date.now();
             await persist();
             await recompute();
+            render();
           }
           dialog.close();
         },
@@ -532,8 +627,8 @@ function openChannelDialog(ch) {
       }),
     ]),
   );
-  document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
   dialog.showModal();
 }
 
@@ -557,7 +652,14 @@ function copySummary() {
     .catch(() => toast('Gagal menyalin ke clipboard.', true));
 }
 
-document.getElementById('editor').addEventListener('input', async (event) => {
+document.querySelectorAll('.tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.tab = btn.dataset.tab;
+    render();
+  });
+});
+
+document.getElementById('view').addEventListener('input', async (event) => {
   const target = event.target;
   const p = currentProduct();
   if (!p) return;
@@ -574,13 +676,10 @@ document.getElementById('editor').addEventListener('input', async (event) => {
     p[field] = ['name', 'category', 'outputUnit'].includes(field)
       ? target.value
       : field === 'ppnOnCommission' ? target.checked : Number(target.value) || 0;
-    if (field === 'name') {
-      const h = document.querySelector('.editor-head h1');
-      if (h) h.textContent = p.name || 'Tanpa nama';
-    }
-    if (field === 'roundingStep') {
-      document.querySelectorAll('.chip[data-action="rounding"]').forEach((c) =>
-        c.classList.toggle('selected', Number(c.dataset.step) === Number(p.roundingStep)));
+    if (field === 'outputQuantity' || field === 'outputUnit') {
+      const stepper = document.querySelector('#view .card .stepper');
+      if (stepper) stepper.replaceWith(stepperNode(p.outputQuantity,
+        p.outputUnit === 'porsi' || p.outputUnit === 'pcs' ? 1 : 0.5, { field: 'outputQuantity' }));
     }
   } else {
     return;
@@ -588,48 +687,60 @@ document.getElementById('editor').addEventListener('input', async (event) => {
   p.updatedAt = Date.now();
   await persist();
   await recompute();
+  refreshFragments();
 });
 
-document.getElementById('editor').addEventListener('change', async (event) => {
-  const target = event.target;
-  if (target.tagName === 'SELECT' || target.type === 'checkbox' || target.type === 'number') {
-    target.dispatchEvent(new Event('input', { bubbles: true }));
+document.getElementById('view').addEventListener('change', (event) => {
+  const t = event.target;
+  if (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'number') {
+    t.dispatchEvent(new Event('input', { bubbles: true }));
   }
 });
 
-document.getElementById('editor').addEventListener('click', async (event) => {
+document.getElementById('view').addEventListener('click', async (event) => {
   const btn = event.target.closest('[data-action]');
   if (!btn) return;
   const p = currentProduct();
-  if (!p) return;
   const action = btn.dataset.action;
 
+  if (action === 'calculate') {
+    await showCalculatingAndChannels();
+    return;
+  }
+  if (action === 'paste-sheet') { showPasteSheet(); return; }
+  if (action === 'copy-summary') { copySummary(); return; }
+  if (action === 'export') { await exportBackup(); return; }
+  if (action === 'import') { document.getElementById('import-file').click(); return; }
+  if (action === 'new-product' || (!p && action === 'select-product')) { await addProduct(); return; }
+  if (action === 'select-product') {
+    state.selectedId = btn.dataset.id;
+    state.tab = 'hitung';
+    await recompute();
+    render();
+    return;
+  }
+  if (!p) return;
+
   if (action === 'add-line') {
-    p.costLines.push({
-      group: btn.dataset.group, name: 'Item baru', quantity: 1,
-      unit: btn.dataset.group === 'overhead' ? 'batch' : 'pcs',
-      unitPrice: 0, priceUnit: btn.dataset.group === 'overhead' ? 'batch' : 'pcs',
-    });
+    const group = btn.dataset.group;
+    const unit = group === 'overhead' ? 'batch' : 'pcs';
+    p.costLines.push({ group, name: 'Item baru', quantity: 1, unit, unitPrice: 0, priceUnit: unit });
     p.updatedAt = Date.now();
     await persist();
-    renderEditor();
     await recompute();
+    render();
   } else if (action === 'remove-line') {
     p.costLines.splice(Number(btn.dataset.index), 1);
     p.updatedAt = Date.now();
     await persist();
-    renderEditor();
     await recompute();
+    render();
   } else if (action === 'rounding') {
     p.roundingStep = Number(btn.dataset.step);
     p.updatedAt = Date.now();
     await persist();
-    renderEditor();
-  } else if (action === 'parse-paste') {
-    const parsed = parsePaste(document.getElementById('paste-input').value);
-    state.pasteDraft = parsed.lines;
-    state.pasteError = parsed.error;
-    renderPasteResult();
+    await recompute();
+    render();
   } else if (action === 'apply-paste') {
     for (const d of state.pasteDraft || []) {
       p.costLines.push({
@@ -641,66 +752,47 @@ document.getElementById('editor').addEventListener('click', async (event) => {
     state.pasteError = null;
     p.updatedAt = Date.now();
     await persist();
-    renderEditor();
+    await recompute();
+    render();
     toast(`${p.costLines.length} baris biaya kini ada. Periksa baris perlu_cek.`);
   } else if (action === 'edit-channel') {
     const ch = p.channels.find((c) => c.id === btn.dataset.id);
     if (ch) openChannelDialog(ch);
-  } else if (action === 'copy-summary') {
-    copySummary();
+  } else if (action === 'duplicate') {
+    const src = state.products.find((x) => x.id === btn.dataset.id) || p;
+    const copy = { ...clone(src), id: uid(), name: `${src.name} (salinan)`, updatedAt: Date.now() };
+    state.products.push(copy);
+    state.selectedId = copy.id;
+    state.tab = 'hitung';
+    await persist();
+    await recompute();
+    render();
+    toast('Produk diduplikat.');
+  } else if (action === 'delete') {
+    const src = state.products.find((x) => x.id === btn.dataset.id) || p;
+    if (!confirm(`Hapus "${src.name}" dari komputer ini?`)) return;
+    state.products = state.products.filter((x) => x.id !== src.id);
+    state.selectedId = state.products[0]?.id || null;
+    await persist();
+    await recompute();
+    render();
+    toast('Produk dihapus.');
   }
 });
 
-document.getElementById('product-list').addEventListener('click', async (event) => {
-  const btn = event.target.closest('[data-action="select-product"]');
-  if (!btn) return;
-  state.selectedId = btn.dataset.id;
-  state.pasteDraft = null;
-  state.pasteError = null;
-  renderEditor();
-  await recompute();
-});
-
-document.getElementById('new-product').addEventListener('click', async () => {
+async function addProduct() {
   const p = emptyProduct();
   state.products.push(p);
   state.selectedId = p.id;
-  state.pasteDraft = null;
+  state.tab = 'hitung';
   await persist();
-  renderEditor();
   await recompute();
-});
+  render();
+}
 
-document.getElementById('duplicate-btn').addEventListener('click', async () => {
-  const p = currentProduct();
-  if (!p) return;
-  const copy = { ...clone(p), id: uid(), name: `${p.name} (salinan)`, updatedAt: Date.now() };
-  state.products.push(copy);
-  state.selectedId = copy.id;
-  await persist();
-  renderEditor();
-  await recompute();
-  toast('Produk diduplikat.');
-});
-
-document.getElementById('delete-btn').addEventListener('click', async () => {
-  const p = currentProduct();
-  if (!p || !confirm(`Hapus "${p.name}" dari komputer ini?`)) return;
-  state.products = state.products.filter((x) => x.id !== p.id);
-  state.selectedId = state.products[0]?.id || null;
-  await persist();
-  renderEditor();
-  await recompute();
-  toast('Produk dihapus.');
-});
-
-document.getElementById('export-btn').addEventListener('click', async () => {
+async function exportBackup() {
   try {
-    const backup = {
-      schemaVersion: '1.0.0',
-      exportedAt: Date.now(),
-      products: state.products,
-    };
+    const backup = { schemaVersion: '1.0.0', exportedAt: Date.now(), products: state.products };
     const path = await invoke('export_backup', { contents: JSON.stringify(backup) });
     state.lastBackupPath = path;
     toast('Backup tersimpan di Documents/Valua.');
@@ -708,11 +800,9 @@ document.getElementById('export-btn').addEventListener('click', async () => {
   } catch (e) {
     toast(String(e), true);
   }
-});
+}
 
-document.getElementById('import-btn').addEventListener('click', () => {
-  document.getElementById('import-file').click();
-});
+document.getElementById('new-product').addEventListener('click', addProduct);
 
 document.getElementById('import-file').addEventListener('change', async (event) => {
   const file = event.target.files?.[0];
@@ -731,8 +821,8 @@ document.getElementById('import-file').addEventListener('change', async (event) 
     }
     if (!state.selectedId) state.selectedId = state.products[0]?.id || null;
     await persist();
-    renderEditor();
     await recompute();
+    render();
     toast(`Impor selesai: ${decoded.products.length} produk (${added} baru).`);
   } catch (e) {
     toast(String(e.message || e), true);
@@ -755,8 +845,8 @@ async function init() {
     await persist();
   }
   state.selectedId = state.products[0].id;
-  renderEditor();
   await recompute();
+  render();
 }
 
 init();

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/products_screen.dart';
+import 'screens/valua_home.dart';
 import 'theme.dart';
 
 void main() {
@@ -17,7 +17,7 @@ class ValuaApp extends StatelessWidget {
       title: 'Valua',
       debugShowCheckedModeBanner: false,
       theme: ValuaTheme.data,
-      home: const ProductsScreen(),
+      home: const ValuaHome(),
     );
   }
 }

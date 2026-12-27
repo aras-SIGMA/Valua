@@ -17,7 +17,7 @@
 | `color-surface-overlay-soft` | `rgba(10, 11, 16, 0.55)` | Sticky header at rest |
 | `color-surface-border` | `rgba(255, 255, 255, 0.08)` | Structural dividers and header border |
 | `color-surface-inset` | `rgba(255, 255, 255, 0.06)` | Inner 1px outline on cards (`inset 0 0 0 1px`) |
-| `color-surface-inset-strong` | `rgba(127, 178, 255, 0.55)` | Highlighted card inset ring (1.5px) |
+| `color-surface-inset-strong` | `rgba(62, 224, 155, 0.55)` | Highlighted card inset ring (1.5px) |
 | `color-text-main` | `#F5F5F7` | Primary text and headings |
 | `color-text-secondary` | `rgba(245, 245, 247, 0.64)` | Body copy, descriptions, muted navigation |
 | `color-text-subtle` | `rgba(245, 245, 247, 0.58)` | Small captions and metadata requiring AA contrast |
@@ -25,12 +25,12 @@
 | `color-inverse-ink` | `#050608` | Text on light primary buttons |
 | `color-primary` | `#F5F5F7` | Primary action button fill |
 | `color-primary-hover` | `#FFFFFF` | Primary action hover fill |
-| `color-link` | `#7FB2FF` | Inline links and secondary text actions |
-| `color-focus` | `#7FB2FF` | Keyboard focus ring |
-| `color-accent-gradient` | `linear-gradient(90deg, #19B8FF, #2D5BFF 50%, #7B4BFF 78%, #A855F7)` | Ambient glow, decorative emphasis |
-| `color-accent-label-gradient` | `linear-gradient(90deg, #7FB2FF, #A9D2FF)` | Subtle blue gradient-clipped version / status labels |
-| `color-accent-badge-gradient` | `linear-gradient(90deg, #5B6CFF, #A855F7)` | Gradient pill badges |
-| `color-status-success` | `#30D158` | Positive indicators, checkmarks |
+| `color-link` | `#3EE09B` | Inline links and secondary text actions (money green) |
+| `color-focus` | `#3EE09B` | Keyboard focus ring |
+| `color-accent-gradient` | `linear-gradient(90deg, #0B8A5B, #16C47F 50%, #3EE09B 78%, #A7F3D0)` | Ambient glow, decorative emphasis |
+| `color-accent-label-gradient` | `linear-gradient(90deg, #3EE09B, #A7F3D0)` | Subtle green gradient-clipped version / status labels |
+| `color-accent-badge-gradient` | `linear-gradient(90deg, #0B8A5B, #3EE09B)` | Gradient pill badges |
+| `color-status-success` | `#2ED98E` | Positive indicators, checkmarks |
 | `color-status-warning` | `#FF9F0A` | Caution indicators |
 | `color-status-danger` | `#FF453A` | Error and destructive indicators |
 | `color-code-bg` | `#000000` | Code / checksum block background |
@@ -128,7 +128,7 @@
 
 ### Numbered Step List
 - Stacked `16px` gap; each step is a `24px`-radius card (`padding: 24px 26px`), `grid-template-columns: 52px 1fr` with `18px` gap.
-- Number bubble: `44px × 44px`, radius `22px`, solid `#4A58F0`, `#FFFFFF` text, `20px` weight 800, centered.
+- Number bubble: `44px × 44px`, radius `22px`, solid `#0B8A5B`, `#FFFFFF` text, `20px` weight 800, centered.
 - Step title `20px` weight 600 `color-text-main`; description `color-text-secondary`, `1.5` line-height, `6px` top margin.
 
 ### Disclosure / Accordion
@@ -138,7 +138,7 @@
 
 ### Form Controls & Code Blocks
 - **Input**: height `52px`, radius `14px`, background `#0B0C10`, `1px solid rgba(255,255,255,0.14)`, `16px` text `color-text-main`, padding `0 16px`.
-- **Focus**: border `color-focus`, `0 0 0 4px rgba(10,132,255,0.25)` ring, no default outline.
+- **Focus**: border `color-focus`, `0 0 0 4px rgba(62,224,155,0.25)` ring, no default outline.
 - **Code / Hash Block**: background `color-code-bg`, radius `12px`, padding `12px 14px`, `13px` monospace `color-text-main`, `word-break: break-all`.
 - **Inline Keycap**: radius `7px`, `rgba(255,255,255,0.10)` fill, `0.9em` weight 600 monospace-ish.
 
@@ -158,3 +158,25 @@
 - **Hierarchy**: One primary light pill per view; secondary actions use ghost pill or text link. Gradient accent is reserved for eyebrows, ambient glow, and highlighted cards — never for body text.
 - **Accessibility**: Body text ≥ 4.5:1 contrast (`color-text-main`, `color-text-secondary`, `color-text-subtle`); visible `2px` focus ring on all interactive elements; semantic landmarks, alt text on informative images, and full `prefers-reduced-motion` support.
 - **Performance**: Self-host fonts; animate only `transform` and `opacity`; avoid heavy scroll-pinned animation rigs unless explicitly requested.
+
+## 8. App UI — Android & Windows (Terang, Hijau Uang)
+Aplikasi memakai struktur kartu bertumpuk dan tab bawah dari referensi UI mobile yang ditetapkan pengguna, dengan palet hijau uang sebagai warna utama. Web tetap memakai token gelap di atas; aksen hijau menyatukan keduanya.
+
+| Token | Nilai | Peran |
+| :--- | :--- | :--- |
+| `app-canvas` | `#F6F8F5` | Latar utama terang berbias hijau lembut |
+| `app-card` | `#FFFFFF` | Kartu bagian (batch, daftar biaya, kanal) |
+| `app-inset` | `#EFF3EE` | Field input & baris biaya inset |
+| `app-ink` | `#101612` | Judul & teks utama |
+| `app-muted` | `#5A665E` | Teks sekunder (≈ 6:1 di atas putih) |
+| `app-green` | `#0B8A5B` | Warna utama: CTA, label field, tab aktif, indikator aman (≈ 4.6:1 di atas putih) |
+| `app-green-deep` | `#076B46` | State tekan / penekanan |
+| `app-green-soft` | `#E2F4EA` | Tint kartu aman & tab aktif |
+| `app-green-bright` | `#16C47F` | Aksen brand mark & progress |
+| `app-danger` | `#D43F3A` | Peringatan margin & hapus |
+| `app-warning` | `#C27416` | Penanda `perlu_cek` |
+
+- **Susunan**: judul halaman 28–32px weight 800 → kartu "Batch & target" → kartu "Daftar biaya (n)" dengan baris inline (nama, jumlah + stepper `−`/`+`, satuan, harga) → CTA pill hijau penuh → tab bawah 4 item.
+- **Kanal**: hasil per kanal tampil sebagai baris ringkas di bawah CTA; uang bersih di bawah `HPP × 1,15` diberi teks peringatan, bukan hanya warna.
+- **Modal progres**: indikator hijau berputar + teks "Menghitung…" saat kalkulasi/ekspor berjalan.
+- **Radius**: kartu `24px`, field `12px`, pill `999px`; tanpa bayangan bertumpuk.

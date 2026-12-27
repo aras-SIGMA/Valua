@@ -1,15 +1,15 @@
 {
   "version": "1.0.0",
-  "releaseDate": "2027-01-24",
+  "releaseDate": "2026-12-27",
   "notice": "Android & Windows 1.0.0 sudah tersedia di domain resmi ini. Unduh hanya dari sini lalu cocokkan checksum SHA-256.",
   "platforms": [
     {
       "platform": "android",
       "version": "1.0.0",
-      "releaseDate": "2026-12-26",
+      "releaseDate": "2026-12-27",
       "fileName": "valua-android-v1.0.0.apk",
-      "sizeBytes": 51640070,
-      "sha256": "2803939f4f353bcf1ed35e4bb6d9a6f3a6f1d94b412e339ebf1df083d54bb1b2",
+      "sizeBytes": 51443782,
+      "sha256": "a84d2bf34b687c65fb539cecbb92dc42614925ffc22263f0a57117b975fb0b1b",
       "available": true,
       "minRequirement": "Android 8.0 (API 26) atau lebih baru",
       "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
@@ -19,8 +19,8 @@
       "version": "1.0.0",
       "releaseDate": "2026-12-27",
       "fileName": "valua-windows-v1.0.0.exe",
-      "sizeBytes": 8912896,
-      "sha256": "028154d6dae453250197d801f1f4478f52cdddb37b0dea5a256b7a3be50eac31",
+      "sizeBytes": 8913920,
+      "sha256": "2455f0864c37ae005047c62a2901d58b428ebdd32b789877a87ca97bbca55abd",
       "available": true,
       "minRequirement": "Windows 10/11 64-bit + Microsoft Edge WebView2",
       "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
