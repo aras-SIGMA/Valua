@@ -27,7 +27,7 @@ class CalcTab extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
         children: [
-          Text('Hitung HPP', style: Theme.of(context).textTheme.headlineLarge),
+          const BrandHeading('Hitung HPP'),
           const SizedBox(height: 6),
           Row(
             children: [

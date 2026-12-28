@@ -2,6 +2,25 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
+class BrandHeading extends StatelessWidget {
+  final String title;
+  const BrandHeading(this.title, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Image.asset('assets/brand/logo-mark.png', width: 30, height: 30, filterQuality: FilterQuality.medium),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.headlineLarge?.copyWith(letterSpacing: -0.02),
+            ),
+          ),
+        ],
+      );
+}
+
 class AppCard extends StatelessWidget {
   final Widget child;
   final Color? borderColor;

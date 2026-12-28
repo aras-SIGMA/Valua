@@ -414,7 +414,7 @@ class _ValuaHomeState extends State<ValuaHome> {
   Widget _productsTab() => ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
         children: [
-          Text('Produk', style: Theme.of(context).textTheme.headlineLarge),
+          const BrandHeading('Produk'),
           const SizedBox(height: 6),
           Text('${_products.length} produk tersimpan lokal di perangkat ini.',
               style: const TextStyle(color: ValuaTheme.muted, fontSize: 14)),
@@ -483,7 +483,7 @@ class _ValuaHomeState extends State<ValuaHome> {
   Widget _dataTab() => ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
         children: [
-          Text('Data & cadangan', style: Theme.of(context).textTheme.headlineLarge),
+          const BrandHeading('Data & cadangan'),
           const SizedBox(height: 6),
           const Text('Semua data tetap di perangkatmu. Tanpa akun, tanpa internet.',
               style: TextStyle(color: ValuaTheme.muted, fontSize: 14)),

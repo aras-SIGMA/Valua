@@ -24,7 +24,7 @@ class ChannelsTab extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
         children: [
-          Text('Harga per kanal', style: Theme.of(context).textTheme.headlineLarge),
+          const BrandHeading('Harga per kanal'),
           const SizedBox(height: 6),
           Text(product.name, style: const TextStyle(color: ValuaTheme.muted, fontSize: 14)),
           const SizedBox(height: ValuaTheme.sectionGap),
