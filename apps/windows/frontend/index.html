@@ -19,14 +19,16 @@
       <input type="file" id="import-file" accept=".json,application/json" class="hidden" />
     </header>
 
-    <main id="view"></main>
+    <div class="app-shell">
+      <nav class="tabbar" aria-label="Navigasi utama">
+        <button type="button" class="tab active" data-tab="hitung"><span class="glyph" aria-hidden="true">−+</span><span>Hitung</span></button>
+        <button type="button" class="tab" data-tab="kanal"><span class="glyph" aria-hidden="true">◇</span><span>Kanal</span></button>
+        <button type="button" class="tab" data-tab="produk"><span class="glyph" aria-hidden="true">▤</span><span>Produk</span></button>
+        <button type="button" class="tab" data-tab="data"><span class="glyph" aria-hidden="true">⇅</span><span>Data</span></button>
+      </nav>
 
-    <nav class="tabbar" aria-label="Navigasi utama">
-      <button type="button" class="tab active" data-tab="hitung"><span class="glyph" aria-hidden="true">−+</span>Hitung</button>
-      <button type="button" class="tab" data-tab="kanal"><span class="glyph" aria-hidden="true">◇</span>Kanal</button>
-      <button type="button" class="tab" data-tab="produk"><span class="glyph" aria-hidden="true">▤</span>Produk</button>
-      <button type="button" class="tab" data-tab="data"><span class="glyph" aria-hidden="true">⇅</span>Data</button>
-    </nav>
+      <main id="view"></main>
+    </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="./app.js"></script>
