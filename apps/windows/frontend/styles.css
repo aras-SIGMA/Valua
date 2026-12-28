@@ -52,11 +52,7 @@ button { cursor: pointer; }
   border-bottom: 1px solid var(--card-border);
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -0.02em; }
-.brand-mark {
-  width: 30px; height: 30px; border-radius: 9px;
-  background: linear-gradient(135deg, #16c47f, #0b8a5b);
-  display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 17px;
-}
+.brand-mark { width: 30px; height: 30px; flex: none; display: block; }
 .version { font-size: 12px; font-weight: 700; color: var(--green-deep); background: var(--green-soft); padding: 4px 10px; border-radius: 999px; }
 .topbar-product { color: var(--muted); font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
 .topbar-spacer { flex: 1; }
