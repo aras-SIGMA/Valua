@@ -1,0 +1,13 @@
+.git/
+.vercel/
+node_modules/
+dist/
+apps/
+core/
+contracts/
+screenshots/
+*.figcraft
+*.md
+*.tsbuildinfo
+.env*
+/assets/
