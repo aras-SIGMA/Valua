@@ -8,8 +8,8 @@
       "version": "1.0.0",
       "releaseDate": "2026-12-27",
       "fileName": "valua-android-v1.0.0.apk",
-      "sizeBytes": 51525786,
-      "sha256": "19dc9a432d36604f8e60e741b02c5c4b0a325765ad81f963293d9a2dd540c8c3",
+      "sizeBytes": 51883804,
+      "sha256": "f678b50c4945c8e50f8ed34b47ee68224739504fc85e8bf62e403879ee5e71f1",
       "available": true,
       "minRequirement": "Android 8.0 (API 26) atau lebih baru",
       "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
@@ -19,8 +19,8 @@
       "version": "1.0.0",
       "releaseDate": "2026-12-27",
       "fileName": "valua-windows-v1.0.0.exe",
-      "sizeBytes": 8919040,
-      "sha256": "462a360f90798ca95b6152f84942a06323f8f84b673b5e74ecdeeccc9fd7b3bc",
+      "sizeBytes": 8950784,
+      "sha256": "02070d87b842327b7f04c3ffdd0e43f59f592867a853872d390afc0abc7c7cc8",
       "available": true,
       "minRequirement": "Windows 10/11 64-bit + Microsoft Edge WebView2",
       "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
