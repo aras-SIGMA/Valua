@@ -134,11 +134,27 @@ summary:focus-visible {
 .brand-mark {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
-  background: var(--color-accent-gradient);
   display: grid;
   place-items: center;
   flex: none;
+}
+
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-mascot {
+  width: clamp(116px, 15vw, 152px);
+  height: auto;
+  margin-bottom: -14px;
+  animation: mascot-bob 4.5s ease-in-out infinite;
+}
+
+@keyframes mascot-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
 }
 
 .pill {
@@ -215,7 +231,7 @@ summary:focus-visible {
 }
 
 .card-highlight {
-  box-shadow: inset 0 0 0 1.5px var(--color-surface-inset-strong), 0 30px 80px -40px rgba(70, 90, 255, 0.30);
+  box-shadow: inset 0 0 0 1.5px var(--color-surface-inset-strong), 0 30px 80px -40px rgba(62, 224, 155, 0.24);
 }
 
 .nested {
@@ -228,11 +244,11 @@ summary:focus-visible {
   inset: -120px 0 auto;
   height: 560px;
   pointer-events: none;
-  background: radial-gradient(min(800px, 60%) 360px at 50% 40%, rgba(91, 108, 255, 0.35), rgba(168, 85, 247, 0.10) 45%, transparent 75%);
+  background: radial-gradient(min(800px, 60%) 360px at 50% 40%, rgba(62, 224, 155, 0.22), rgba(11, 138, 91, 0.10) 45%, transparent 75%);
 }
 
 .showcase-glow {
-  box-shadow: 0 60px 140px -60px rgba(70, 90, 255, 0.45);
+  box-shadow: 0 60px 140px -60px rgba(22, 196, 127, 0.35);
 }
 
 .step-bubble {

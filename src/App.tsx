@@ -8,6 +8,8 @@ import {
   SECTOR_GUIDES,
   STEPS,
 } from './content'
+import logoMark from './assets/brand/logo-mark.svg'
+import mascot from './assets/brand/mascot.svg'
 
 interface ManifestPlatform {
   platform: 'android' | 'windows'
@@ -50,9 +52,7 @@ function formatSize(bytes: number): string {
 function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-        <path d="M4 5h12M10 5v11" stroke="var(--color-inverse-ink)" strokeWidth="2.6" strokeLinecap="round" />
-      </svg>
+      <img src={logoMark} alt="" width={32} height={32} />
     </span>
   )
 }
@@ -139,6 +139,7 @@ function Hero({ manifest }: { manifest: Manifest }) {
     <section id="top" className="relative overflow-hidden pb-[88px] pt-[96px]">
       <div className="hero-glow" aria-hidden="true" />
       <div className="container-valua relative flex flex-col items-center gap-[26px] text-center reveal">
+        <img className="hero-mascot" src={mascot} width={148} height={160} alt="" aria-hidden="true" />
         <span className="eyebrow">Valua {manifest.version} · Gratis untuk UMKM</span>
         <h1 className="h1-display max-w-[1120px] text-main">
           Hitung HPP &amp; Harga Jual
