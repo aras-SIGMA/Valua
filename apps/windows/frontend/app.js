@@ -656,7 +656,7 @@ function costLineNode(index, line) {
       : [
           el('button', {
             type: 'button',
-            class: 'pill pill-ghost pill-sm',
+            class: 'pill pill-primary pill-sm',
             dataset: { action: 'save-line-master', index: String(index) },
             text: 'Simpan ke Master',
           }),
@@ -868,11 +868,11 @@ function dataChildren() {
     el('h1', { class: 'page-title', text: 'Data & cadangan' }),
     el('div', { class: 'page-sub', text: 'Semua data tetap di komputermu. Tanpa akun, tanpa internet.' }),
     el('div', { class: 'card' }, [
-      el('div', { class: 'section-head' }, [el('h2', { text: 'Backup JSON' })]),
-      el('p', { class: 'section-desc', text: 'Ekspor semua produk & master bahan ke Documents/Valua, lalu impor kembali bila perlu (mendukung v1 & v2).' }),
+      el('div', { class: 'section-head' }, [el('h2', { text: 'Cadangan & Pindah Data' })]),
+      el('p', { class: 'section-desc', text: 'Simpan salinan daftar produk dan Master Bahan ke satu file di Documents/Valua agar aman saat pindah komputer.' }),
       el('div', { class: 'chip-row' }, [
-        el('button', { type: 'button', class: 'pill pill-primary', style: 'width:auto', dataset: { action: 'export' }, text: 'Ekspor backup' }),
-        el('button', { type: 'button', class: 'pill pill-ghost', dataset: { action: 'import' }, text: 'Impor backup' }),
+        el('button', { type: 'button', class: 'pill pill-primary', style: 'width:auto', dataset: { action: 'export' }, text: 'Simpan Salinan Data' }),
+        el('button', { type: 'button', class: 'pill pill-ghost', dataset: { action: 'import' }, text: 'Muat Salinan Data' }),
       ]),
     ]),
     el('div', { class: 'card' }, [
