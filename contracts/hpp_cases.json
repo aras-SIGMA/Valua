@@ -224,6 +224,126 @@
         "channels": [{ "id": "jual_langsung", "commissionRate": 0.0, "fixedFee": 0 }]
       },
       "expectedError": "Pembulatan harus kelipatan Rp500."
+    },
+    {
+      "id": "komisi_ppn_melebihi_seratus_persen",
+      "input": {
+        "costLines": [{ "group": "bahan", "name": "Kopi", "quantity": 1, "unit": "kg", "unitPrice": 100000, "priceUnit": "kg" }],
+        "outputQuantity": 10,
+        "roundingStep": 500,
+        "targetNet": 12000,
+        "ppnOnCommission": true,
+        "channels": [{ "id": "custom", "commissionRate": 0.91, "fixedFee": 0 }]
+      },
+      "expectedError": "Total komisi dan PPN tidak boleh 100% atau lebih."
+    },
+    {
+      "id": "angka_terlalu_besar",
+      "input": {
+        "costLines": [{ "group": "bahan", "name": "Kopi", "quantity": 1000000000, "unit": "kg", "unitPrice": 1000000000, "priceUnit": "g" }],
+        "outputQuantity": 10,
+        "roundingStep": 500,
+        "targetNet": 12000,
+        "ppnOnCommission": false,
+        "channels": [{ "id": "jual_langsung", "commissionRate": 0.0, "fixedFee": 0 }]
+      },
+      "expectedError": "Angka melebihi batas maksimum perhitungan."
+    }
+  ],
+  "marketPriceCases": [
+    {
+      "id": "kopi_susu_harga_pasar_15000",
+      "name": "Cek harga pasar Rp 15.000 tanpa PPN — semua kanal aman",
+      "sellingPrice": 15000,
+      "input": {
+        "costLines": [
+          { "group": "bahan", "name": "Kopi bubuk", "quantity": 250, "unit": "g", "unitPrice": 96000, "priceUnit": "kg" },
+          { "group": "bahan", "name": "Gula pasir", "quantity": 500, "unit": "g", "unitPrice": 14000, "priceUnit": "kg" },
+          { "group": "bahan", "name": "Susu kental manis", "quantity": 1, "unit": "kaleng", "unitPrice": 18000, "priceUnit": "kaleng" },
+          { "group": "bahan", "name": "Air & es", "quantity": 5, "unit": "L", "unitPrice": 2000, "priceUnit": "L" },
+          { "group": "kemasan", "name": "Cup 250 ml", "quantity": 10, "unit": "pcs", "unitPrice": 1200, "priceUnit": "pcs" },
+          { "group": "kemasan", "name": "Sedotan", "quantity": 10, "unit": "pcs", "unitPrice": 300, "priceUnit": "pcs" },
+          { "group": "kemasan", "name": "Kantong packing", "quantity": 5, "unit": "pcs", "unitPrice": 500, "priceUnit": "pcs" },
+          { "group": "overhead", "name": "Gas & listrik", "quantity": 1, "unit": "batch", "unitPrice": 8500, "priceUnit": "batch" }
+        ],
+        "outputQuantity": 10,
+        "roundingStep": 500,
+        "targetNet": 12000,
+        "ppnOnCommission": false,
+        "channels": [
+          { "id": "jual_langsung", "commissionRate": 0.0, "fixedFee": 0 },
+          { "id": "gofood", "commissionRate": 0.20, "fixedFee": 1000 },
+          { "id": "shopee", "commissionRate": 0.08, "fixedFee": 0 }
+        ]
+      },
+      "expected": {
+        "hppPerUnit": 8500.0,
+        "channels": [
+          { "id": "jual_langsung", "netReceived": 15000.0, "profit": 6500.0, "marginPercent": 43.333333333333336, "warning": false },
+          { "id": "gofood", "netReceived": 11000.0, "profit": 2500.0, "marginPercent": 16.666666666666668, "warning": false },
+          { "id": "shopee", "netReceived": 13800.0, "profit": 5300.0, "marginPercent": 35.333333333333336, "warning": false }
+        ]
+      }
+    },
+    {
+      "id": "kopi_susu_harga_pasar_12000_ppn",
+      "name": "Cek harga pasar Rp 12.000 dengan PPN 11% di GoFood — rugi dan peringatan merah",
+      "sellingPrice": 12000,
+      "input": {
+        "costLines": [
+          { "group": "bahan", "name": "Kopi bubuk", "quantity": 250, "unit": "g", "unitPrice": 96000, "priceUnit": "kg" },
+          { "group": "bahan", "name": "Gula pasir", "quantity": 500, "unit": "g", "unitPrice": 14000, "priceUnit": "kg" },
+          { "group": "bahan", "name": "Susu kental manis", "quantity": 1, "unit": "kaleng", "unitPrice": 18000, "priceUnit": "kaleng" },
+          { "group": "bahan", "name": "Air & es", "quantity": 5, "unit": "L", "unitPrice": 2000, "priceUnit": "L" },
+          { "group": "kemasan", "name": "Cup 250 ml", "quantity": 10, "unit": "pcs", "unitPrice": 1200, "priceUnit": "pcs" },
+          { "group": "kemasan", "name": "Sedotan", "quantity": 10, "unit": "pcs", "unitPrice": 300, "priceUnit": "pcs" },
+          { "group": "kemasan", "name": "Kantong packing", "quantity": 5, "unit": "pcs", "unitPrice": 500, "priceUnit": "pcs" },
+          { "group": "overhead", "name": "Gas & listrik", "quantity": 1, "unit": "batch", "unitPrice": 8500, "priceUnit": "batch" }
+        ],
+        "outputQuantity": 10,
+        "roundingStep": 500,
+        "targetNet": 12000,
+        "ppnOnCommission": true,
+        "channels": [
+          { "id": "gofood", "commissionRate": 0.20, "fixedFee": 1000 }
+        ]
+      },
+      "expected": {
+        "hppPerUnit": 8500.0,
+        "channels": [
+          { "id": "gofood", "netReceived": 8226.0, "profit": -274.0, "marginPercent": -2.283333333333333, "warning": true }
+        ]
+      }
+    },
+    {
+      "id": "kopi_susu_harga_pasar_tipis",
+      "name": "Cek harga pasar Rp 9.500 — untung tipis di bawah ambang +15%",
+      "sellingPrice": 9500,
+      "input": {
+        "costLines": [
+          { "group": "bahan", "name": "Kopi bubuk", "quantity": 250, "unit": "g", "unitPrice": 96000, "priceUnit": "kg" },
+          { "group": "bahan", "name": "Gula pasir", "quantity": 500, "unit": "g", "unitPrice": 14000, "priceUnit": "kg" },
+          { "group": "bahan", "name": "Susu kental manis", "quantity": 1, "unit": "kaleng", "unitPrice": 18000, "priceUnit": "kaleng" },
+          { "group": "bahan", "name": "Air & es", "quantity": 5, "unit": "L", "unitPrice": 2000, "priceUnit": "L" },
+          { "group": "kemasan", "name": "Cup 250 ml", "quantity": 10, "unit": "pcs", "unitPrice": 1200, "priceUnit": "pcs" },
+          { "group": "kemasan", "name": "Sedotan", "quantity": 10, "unit": "pcs", "unitPrice": 300, "priceUnit": "pcs" },
+          { "group": "kemasan", "name": "Kantong packing", "quantity": 5, "unit": "pcs", "unitPrice": 500, "priceUnit": "pcs" },
+          { "group": "overhead", "name": "Gas & listrik", "quantity": 1, "unit": "batch", "unitPrice": 8500, "priceUnit": "batch" }
+        ],
+        "outputQuantity": 10,
+        "roundingStep": 500,
+        "targetNet": 12000,
+        "ppnOnCommission": false,
+        "channels": [
+          { "id": "jual_langsung", "commissionRate": 0.0, "fixedFee": 0 }
+        ]
+      },
+      "expected": {
+        "hppPerUnit": 8500.0,
+        "channels": [
+          { "id": "jual_langsung", "netReceived": 9500.0, "profit": 1000.0, "marginPercent": 10.526315789473685, "warning": true }
+        ]
+      }
     }
   ]
 }
