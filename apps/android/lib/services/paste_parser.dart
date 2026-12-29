@@ -54,16 +54,24 @@ class PasteParser {
     'gas', 'listrik', 'sewa', 'ongkir', 'bensin', 'air', 'es', 'transport', 'overhead',
   };
 
+  static const int maxLines = 100;
+  static const int maxLineLength = 300;
+
   static PasteParseResult parse(String raw) {
     final text = raw.trim();
     if (text.length < 10 || text.length > 2000) {
       return const PasteParseResult(lines: [], error: 'Tempel 10–2.000 karakter catatan belanja.');
     }
 
+    final splitLines = text.split(RegExp(r'[\r\n]+'));
+    if (splitLines.length > maxLines) {
+      return const PasteParseResult(lines: [], error: 'Catatan terlalu panjang (maksimal 100 baris).');
+    }
+
     final lines = <PasteDraftLine>[];
-    for (final rawLine in text.split(RegExp(r'[\r\n]+'))) {
+    for (final rawLine in splitLines) {
       final line = rawLine.trim();
-      if (line.isEmpty || _isHeader(line)) continue;
+      if (line.isEmpty || line.length > maxLineLength || _isHeader(line)) continue;
       final parsed = _parseLine(line);
       if (parsed != null) lines.add(parsed);
     }

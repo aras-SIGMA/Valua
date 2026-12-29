@@ -10,6 +10,11 @@ class ChannelsTab extends StatelessWidget {
   final Product product;
   final HppResult? result;
   final String? error;
+  final bool marketMode;
+  final MarketPriceResult? marketResult;
+  final String? marketError;
+  final ValueChanged<bool> onToggleMarketMode;
+  final ValueChanged<double> onMarketPriceChanged;
   final ValueChanged<ChannelConfig> onEditChannel;
 
   const ChannelsTab({
@@ -17,17 +22,22 @@ class ChannelsTab extends StatelessWidget {
     required this.product,
     required this.result,
     required this.error,
+    required this.marketMode,
+    required this.marketResult,
+    required this.marketError,
+    required this.onToggleMarketMode,
+    required this.onMarketPriceChanged,
     required this.onEditChannel,
   });
 
   @override
   Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           const BrandHeading('Harga per kanal'),
-          const SizedBox(height: 6),
+          const SizedBox(height: ValuaTheme.spaceSm),
           Text(product.name, style: const TextStyle(color: ValuaTheme.muted, fontSize: 14)),
-          const SizedBox(height: ValuaTheme.sectionGap),
+          const SizedBox(height: ValuaTheme.gap),
           _headlineCard(),
           const SizedBox(height: ValuaTheme.gap),
           AppCard(
@@ -35,19 +45,71 @@ class ChannelsTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SectionTitle('Perbandingan kanal'),
-                const SizedBox(height: 6),
-                const Text(
-                  'Ketuk kanal untuk mengubah komisi dan biaya tetap sesuai tarif tokomu.',
-                  style: TextStyle(color: ValuaTheme.muted, fontSize: 13, height: 1.45),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ChoiceChip(
+                        key: const Key('mode-target'),
+                        label: const Text('Target untung'),
+                        selected: !marketMode,
+                        onSelected: (_) => onToggleMarketMode(false),
+                        selectedColor: ValuaTheme.greenSoft,
+                        side: const BorderSide(color: ValuaTheme.insetBorder),
+                        backgroundColor: ValuaTheme.inset,
+                        labelStyle: TextStyle(
+                          color: !marketMode ? ValuaTheme.greenDeep : ValuaTheme.muted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ChoiceChip(
+                        key: const Key('mode-market'),
+                        label: const Text('Cek harga pasar'),
+                        selected: marketMode,
+                        onSelected: (_) => onToggleMarketMode(true),
+                        selectedColor: ValuaTheme.greenSoft,
+                        side: const BorderSide(color: ValuaTheme.insetBorder),
+                        backgroundColor: ValuaTheme.inset,
+                        labelStyle: TextStyle(
+                          color: marketMode ? ValuaTheme.greenDeep : ValuaTheme.muted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (marketMode) ...[
+                  const SizedBox(height: 12),
+                  NumberField(
+                    fieldKey: const Key('market-price'),
+                    label: 'Harga jual pasar / kompetitor (Rp)',
+                    value: product.marketPrice,
+                    onChanged: onMarketPriceChanged,
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  marketMode
+                      ? 'Angka di kanan menunjukkan uang bersih diterima setelah potongan. Ketuk kanal untuk ubah tarif.'
+                      : 'Ketuk kanal untuk mengubah komisi dan biaya tetap sesuai tarif tokomu.',
+                  style: const TextStyle(color: ValuaTheme.muted, fontSize: 13, height: 1.45),
                 ),
                 const SizedBox(height: 12),
-                for (final channel in product.channels) _channelRow(channel),
+                if (marketMode && marketError != null)
+                  Text(marketError!, style: const TextStyle(color: ValuaTheme.danger, fontSize: 13))
+                else
+                  _channelGrid(),
               ],
             ),
           ),
           const SizedBox(height: ValuaTheme.gap),
           OutlinedButton.icon(
-            onPressed: result == null ? null : () => _copySummary(context),
+            onPressed: (marketMode ? marketResult == null : result == null)
+                ? null
+                : () => _copySummary(context),
             icon: const Icon(Icons.copy_outlined, size: 18),
             label: const Text('Salin ringkasan'),
           ),
@@ -87,42 +149,114 @@ class ChannelsTab extends StatelessWidget {
     );
   }
 
-  Widget _channelRow(ChannelConfig channel) {
-    final res = result?.channels.where((c) => c.id == channel.id).firstOrNull;
-    final warning = res?.warning ?? false;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: warning ? ValuaTheme.warningSoft : (res != null && res.price > 0 ? ValuaTheme.greenSoft : ValuaTheme.inset),
+  Widget _channelGrid() {
+    final channels = product.channels;
+    return Column(
+      children: [
+        for (var i = 0; i < channels.length; i += 2) ...[
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _channelCell(channels[i])),
+                const SizedBox(width: ValuaTheme.spaceSm),
+                Expanded(
+                  child: i + 1 < channels.length
+                      ? _channelCell(channels[i + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+          if (i + 2 < channels.length) const SizedBox(height: ValuaTheme.spaceSm),
+        ],
+      ],
+    );
+  }
+
+  Widget _channelCell(ChannelConfig channel) {
+    final targetRes = marketMode ? null : result?.channels.where((c) => c.id == channel.id).firstOrNull;
+    final marketRes = marketMode ? marketResult?.channels.where((c) => c.id == channel.id).firstOrNull : null;
+    final warning = marketMode ? (marketRes?.warning ?? false) : (targetRes?.warning ?? false);
+    final hasValue = marketMode ? marketRes != null : (targetRes != null && targetRes.price > 0);
+    final primaryValue = marketMode
+        ? (marketRes == null ? '—' : ValuaTheme.rupiah(marketRes.netReceived))
+        : (targetRes == null ? '—' : ValuaTheme.rupiah(targetRes.price.toDouble()));
+    final metaLine = '${(channel.commissionRate * 100).toStringAsFixed(0)}% + ${ValuaTheme.rupiah(channel.fixedFee)}';
+    final detailLine = marketMode
+        ? (marketRes == null
+            ? ''
+            : 'Untung ${ValuaTheme.rupiah(marketRes.profit)} (${marketRes.marginPercent.toStringAsFixed(1).replaceAll('.', ',')}%)')
+        : (targetRes == null ? '' : 'Bersih ${ValuaTheme.rupiah(targetRes.netReceived)}');
+
+    return Material(
+      color: warning ? ValuaTheme.warningSoft : (hasValue ? ValuaTheme.greenSoft : ValuaTheme.inset),
+      borderRadius: BorderRadius.circular(ValuaTheme.radiusControl),
+      child: InkWell(
+        onTap: () => onEditChannel(channel),
         borderRadius: BorderRadius.circular(ValuaTheme.radiusControl),
-        child: ListTile(
-          onTap: () => onEditChannel(channel),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          shape: RoundedRectangleBorder(
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(ValuaTheme.radiusControl),
-            side: BorderSide(color: warning ? ValuaTheme.danger.withValues(alpha: 0.45) : ValuaTheme.insetBorder),
-          ),
-          title: Text(
-            channel.label,
-            style: TextStyle(
-              color: warning ? ValuaTheme.danger : ValuaTheme.ink,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+            border: Border.all(
+              color: warning ? ValuaTheme.danger.withValues(alpha: 0.45) : ValuaTheme.insetBorder,
             ),
           ),
-          subtitle: Text(
-            '${(channel.commissionRate * 100).toStringAsFixed(0)}% + ${ValuaTheme.rupiah(channel.fixedFee)}'
-            '${res == null ? '' : ' · bersih ${ValuaTheme.rupiah(res.netReceived)}'}'
-            '${warning ? ' · peringatan margin' : ''}',
-            style: TextStyle(color: warning ? ValuaTheme.danger : ValuaTheme.muted, fontSize: 12),
-          ),
-          trailing: Text(
-            res == null ? '—' : ValuaTheme.rupiah(res.price.toDouble()),
-            style: TextStyle(
-              color: warning ? ValuaTheme.danger : ValuaTheme.greenDeep,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    channel.label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: warning ? ValuaTheme.danger : ValuaTheme.ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    metaLine,
+                    style: TextStyle(color: warning ? ValuaTheme.danger : ValuaTheme.muted, fontSize: 11),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    primaryValue,
+                    style: TextStyle(
+                      color: warning ? ValuaTheme.danger : ValuaTheme.greenDeep,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (detailLine.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      detailLine,
+                      style: TextStyle(color: warning ? ValuaTheme.danger : ValuaTheme.muted, fontSize: 11),
+                    ),
+                  ],
+                  if (warning) ...[
+                    const SizedBox(height: 4),
+                    const Text(
+                      'peringatan margin',
+                      style: TextStyle(color: ValuaTheme.danger, fontSize: 10, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -130,16 +264,31 @@ class ChannelsTab extends StatelessWidget {
   }
 
   Future<void> _copySummary(BuildContext context) async {
-    final buffer = StringBuffer()
-      ..writeln('Valua · ${product.name}')
-      ..writeln('HPP per ${product.outputUnit}: ${ValuaTheme.rupiahDesimal(result!.hppPerUnit)}')
-      ..writeln('Total batch: ${ValuaTheme.rupiah(result!.totals.batch)}')
-      ..writeln('Target bersih: ${ValuaTheme.rupiah(product.targetNet)}')
-      ..writeln('Harga jual per kanal:');
-    for (final ch in result!.channels) {
-      final label = product.channels.firstWhere((c) => c.id == ch.id).label;
-      buffer.writeln('• $label: ${ValuaTheme.rupiah(ch.price.toDouble())}'
-          ' (bersih ${ValuaTheme.rupiah(ch.netReceived)}${ch.warning ? ' · PERINGATAN MARGIN' : ''})');
+    final buffer = StringBuffer();
+    if (marketMode && marketResult != null) {
+      buffer
+        ..writeln('Valua · ${product.name} (Cek Harga Pasar)')
+        ..writeln('HPP per ${product.outputUnit}: ${ValuaTheme.rupiahDesimal(marketResult!.hppPerUnit)}')
+        ..writeln('Harga jual pasar: ${ValuaTheme.rupiah(marketResult!.sellingPrice)}')
+        ..writeln('Hasil bersih & margin per kanal:');
+      for (final ch in marketResult!.channels) {
+        final label = product.channels.firstWhere((c) => c.id == ch.id).label;
+        buffer.writeln('• $label: bersih ${ValuaTheme.rupiah(ch.netReceived)}'
+            ' · untung ${ValuaTheme.rupiah(ch.profit)}'
+            ' (${ch.marginPercent.toStringAsFixed(1).replaceAll('.', ',')}%${ch.warning ? ' · PERINGATAN MARGIN' : ''})');
+      }
+    } else if (result != null) {
+      buffer
+        ..writeln('Valua · ${product.name}')
+        ..writeln('HPP per ${product.outputUnit}: ${ValuaTheme.rupiahDesimal(result!.hppPerUnit)}')
+        ..writeln('Total batch: ${ValuaTheme.rupiah(result!.totals.batch)}')
+        ..writeln('Target bersih: ${ValuaTheme.rupiah(product.targetNet)}')
+        ..writeln('Harga jual per kanal:');
+      for (final ch in result!.channels) {
+        final label = product.channels.firstWhere((c) => c.id == ch.id).label;
+        buffer.writeln('• $label: ${ValuaTheme.rupiah(ch.price.toDouble())}'
+            ' (bersih ${ValuaTheme.rupiah(ch.netReceived)}${ch.warning ? ' · PERINGATAN MARGIN' : ''})');
+      }
     }
     await Clipboard.setData(ClipboardData(text: buffer.toString()));
     if (context.mounted) {

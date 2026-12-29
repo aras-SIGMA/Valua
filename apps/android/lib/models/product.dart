@@ -71,6 +71,7 @@ class Product {
   final String outputUnit;
   final int roundingStep;
   final double targetNet;
+  final double marketPrice;
   final bool ppnOnCommission;
   final List<ChannelConfig> channels;
   final int updatedAt;
@@ -84,6 +85,7 @@ class Product {
     required this.outputUnit,
     required this.roundingStep,
     required this.targetNet,
+    this.marketPrice = 0,
     required this.ppnOnCommission,
     required this.channels,
     required this.updatedAt,
@@ -97,6 +99,7 @@ class Product {
     String? outputUnit,
     int? roundingStep,
     double? targetNet,
+    double? marketPrice,
     bool? ppnOnCommission,
     List<ChannelConfig>? channels,
   }) =>
@@ -109,6 +112,7 @@ class Product {
         outputUnit: outputUnit ?? this.outputUnit,
         roundingStep: roundingStep ?? this.roundingStep,
         targetNet: targetNet ?? this.targetNet,
+        marketPrice: marketPrice ?? this.marketPrice,
         ppnOnCommission: ppnOnCommission ?? this.ppnOnCommission,
         channels: channels ?? this.channels,
         updatedAt: DateTime.now().millisecondsSinceEpoch,
@@ -141,12 +145,14 @@ class Product {
               'unit': c.unit,
               'unitPrice': c.unitPrice,
               'priceUnit': c.priceUnit,
+              if (c.materialId != null) 'materialId': c.materialId,
             })
             .toList(),
         'outputQuantity': outputQuantity,
         'outputUnit': outputUnit,
         'roundingStep': roundingStep,
         'targetNet': targetNet,
+        'marketPrice': marketPrice,
         'ppnOnCommission': ppnOnCommission,
         'channels': channels.map((c) => c.toJson()).toList(),
         'updatedAt': updatedAt,
@@ -163,6 +169,7 @@ class Product {
         outputUnit: json['outputUnit'] as String,
         roundingStep: (json['roundingStep'] as num).toInt(),
         targetNet: (json['targetNet'] as num).toDouble(),
+        marketPrice: (json['marketPrice'] as num?)?.toDouble() ?? 0,
         ppnOnCommission: json['ppnOnCommission'] as bool,
         channels: (json['channels'] as List<dynamic>)
             .map((e) => ChannelConfig.fromJson(e as Map<String, dynamic>))
@@ -206,6 +213,7 @@ class Product {
         outputUnit: 'porsi',
         roundingStep: 500,
         targetNet: 12000,
+        marketPrice: 15000,
         ppnOnCommission: false,
         channels: ChannelConfig.defaults(),
         updatedAt: DateTime.now().millisecondsSinceEpoch,
@@ -227,9 +235,61 @@ class Product {
         outputUnit: 'pcs',
         roundingStep: 1000,
         targetNet: 25000,
+        marketPrice: 30000,
         ppnOnCommission: false,
         channels: ChannelConfig.defaults(),
         updatedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class MaterialItem {
+  final String id;
+  final String name;
+  final CostGroup group;
+  final double unitPrice;
+  final String priceUnit;
+  final int updatedAt;
+
+  const MaterialItem({
+    required this.id,
+    required this.name,
+    required this.group,
+    required this.unitPrice,
+    required this.priceUnit,
+    required this.updatedAt,
+  });
+
+  MaterialItem copyWith({
+    String? name,
+    CostGroup? group,
+    double? unitPrice,
+    String? priceUnit,
+  }) =>
+      MaterialItem(
+        id: id,
+        name: name ?? this.name,
+        group: group ?? this.group,
+        unitPrice: unitPrice ?? this.unitPrice,
+        priceUnit: priceUnit ?? this.priceUnit,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'group': group.name,
+        'unitPrice': unitPrice,
+        'priceUnit': priceUnit,
+        'updatedAt': updatedAt,
+      };
+
+  factory MaterialItem.fromJson(Map<String, dynamic> json) => MaterialItem(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        group: costGroupFrom(json['group'] as String),
+        unitPrice: (json['unitPrice'] as num).toDouble(),
+        priceUnit: json['priceUnit'] as String,
+        updatedAt: (json['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
       );
 }
 
@@ -237,17 +297,20 @@ class ValuaBackup {
   final String schemaVersion;
   final int exportedAt;
   final List<Product> products;
+  final List<MaterialItem> materials;
 
   const ValuaBackup({
     required this.schemaVersion,
     required this.exportedAt,
     required this.products,
+    this.materials = const [],
   });
 
   Map<String, dynamic> toJson() => {
         'schemaVersion': schemaVersion,
         'exportedAt': exportedAt,
         'products': products.map((p) => p.toJson()).toList(),
+        'materials': materials.map((m) => m.toJson()).toList(),
       };
 
   factory ValuaBackup.fromJson(Map<String, dynamic> json) => ValuaBackup(
@@ -255,6 +318,9 @@ class ValuaBackup {
         exportedAt: (json['exportedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
         products: (json['products'] as List<dynamic>)
             .map((e) => Product.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        materials: (json['materials'] as List<dynamic>? ?? const [])
+            .map((e) => MaterialItem.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
 }

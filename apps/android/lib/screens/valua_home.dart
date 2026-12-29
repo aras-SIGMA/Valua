@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/app_ui.dart';
 import 'calc_tab.dart';
 import 'channels_tab.dart';
+import 'materials_tab.dart';
 
 class ValuaHome extends StatefulWidget {
   const ValuaHome({super.key});
@@ -20,11 +21,19 @@ class _ValuaHomeState extends State<ValuaHome> {
   final _storage = ProductStorage();
   final _calculator = const HppCalculator();
   List<Product> _products = [];
+  List<MaterialItem> _materials = [];
   String? _selectedId;
   int _tab = 0;
   bool _loading = true;
   HppResult? _result;
   String? _error;
+  bool _marketMode = false;
+  MarketPriceResult? _marketResult;
+  String? _marketError;
+  bool _saveInFlight = false;
+  bool _saveQueued = false;
+  bool _saveMatInFlight = false;
+  bool _saveMatQueued = false;
 
   Product? get _current {
     final id = _selectedId;
@@ -44,9 +53,11 @@ class _ValuaHomeState extends State<ValuaHome> {
   Future<void> _load() async {
     try {
       final products = await _storage.load();
+      final materials = await _storage.loadMaterials();
       if (!mounted) return;
       setState(() {
         _products = products;
+        _materials = materials;
         _selectedId = products.isNotEmpty ? products.first.id : null;
         _loading = false;
       });
@@ -63,6 +74,8 @@ class _ValuaHomeState extends State<ValuaHome> {
     if (p == null) {
       _result = null;
       _error = null;
+      _marketResult = null;
+      _marketError = null;
       return;
     }
     try {
@@ -71,17 +84,297 @@ class _ValuaHomeState extends State<ValuaHome> {
     } on HppValidationError catch (e) {
       _result = null;
       _error = e.message;
+    } catch (_) {
+      _result = null;
+      _error = 'Periksa input produk.';
+    }
+
+    if (_marketMode) {
+      if (p.marketPrice <= 0) {
+        _marketResult = null;
+        _marketError = 'Masukkan harga jual pasar lebih dari Rp 0.';
+      } else {
+        try {
+          _marketResult = _calculator.evaluateMarketPrice(p.toHppInput(), p.marketPrice);
+          _marketError = null;
+        } on HppValidationError catch (e) {
+          _marketResult = null;
+          _marketError = e.message;
+        } catch (_) {
+          _marketResult = null;
+          _marketError = 'Periksa harga jual pasar.';
+        }
+      }
+    } else {
+      _marketResult = null;
+      _marketError = null;
     }
   }
 
   Future<void> _persist(List<Product> next) async {
     setState(() => _products = next);
     _recompute();
+    if (_saveInFlight) {
+      _saveQueued = true;
+      return;
+    }
+    _saveInFlight = true;
     try {
-      await _storage.save(next);
+      do {
+        _saveQueued = false;
+        await _storage.save(_products);
+      } while (_saveQueued);
     } catch (e) {
       _snack('Gagal menyimpan: $e');
+    } finally {
+      _saveInFlight = false;
     }
+  }
+
+  Future<void> _persistMaterials(List<MaterialItem> next) async {
+    setState(() => _materials = next);
+    if (_saveMatInFlight) {
+      _saveMatQueued = true;
+      return;
+    }
+    _saveMatInFlight = true;
+    try {
+      do {
+        _saveMatQueued = false;
+        await _storage.saveMaterials(_materials);
+      } while (_saveMatQueued);
+    } catch (e) {
+      _snack('Gagal menyimpan master bahan: $e');
+    } finally {
+      _saveMatInFlight = false;
+    }
+  }
+
+  Future<void> _saveLineToMaster(int index) async {
+    final p = _current;
+    if (p == null || index < 0 || index >= p.costLines.length) return;
+    if (_materials.length >= ProductStorage.maxMaterials) {
+      _snack('Maksimal ${ProductStorage.maxMaterials} master bahan.');
+      return;
+    }
+    final line = p.costLines[index];
+    final mat = MaterialItem(
+      id: 'mat-${DateTime.now().microsecondsSinceEpoch}',
+      name: line.name.isEmpty ? 'Bahan' : line.name,
+      group: line.group,
+      unitPrice: line.unitPrice,
+      priceUnit: line.priceUnit,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    await _persistMaterials([..._materials, mat]);
+    final lines = List<CostLine>.from(p.costLines);
+    lines[index] = CostLine(
+      group: line.group,
+      name: line.name,
+      quantity: line.quantity,
+      unit: line.unit,
+      unitPrice: line.unitPrice,
+      priceUnit: line.priceUnit,
+      materialId: mat.id,
+    );
+    _update(p.copyWith(costLines: lines));
+    _snack('"${mat.name}" disimpan ke Master Bahan.');
+  }
+
+  void _unlinkLine(int index) {
+    final p = _current;
+    if (p == null || index < 0 || index >= p.costLines.length) return;
+    final line = p.costLines[index];
+    final lines = List<CostLine>.from(p.costLines);
+    lines[index] = CostLine(
+      group: line.group,
+      name: line.name,
+      quantity: line.quantity,
+      unit: line.unit,
+      unitPrice: line.unitPrice,
+      priceUnit: line.priceUnit,
+      materialId: null,
+    );
+    _update(p.copyWith(costLines: lines));
+    _snack('Tautan Master Bahan dilepas.');
+  }
+
+  Future<void> _pickLineFromMaster(int index) async {
+    final p = _current;
+    if (p == null || index < 0 || index >= p.costLines.length) return;
+    final selected = await showDialog<MaterialItem>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: ValuaTheme.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ValuaTheme.radiusCard)),
+        title: const Text('Ambil dari Master Bahan'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final m in _materials)
+                ListTile(
+                  title: Text(m.name),
+                  subtitle: Text('${m.group.name} · ${ValuaTheme.rupiah(m.unitPrice)} / ${m.priceUnit}'),
+                  onTap: () => Navigator.pop(ctx, m),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+        ],
+      ),
+    );
+    if (selected == null) return;
+    final line = p.costLines[index];
+    final lines = List<CostLine>.from(p.costLines);
+    lines[index] = CostLine(
+      group: selected.group,
+      name: selected.name,
+      quantity: line.quantity,
+      unit: line.unit,
+      unitPrice: selected.unitPrice,
+      priceUnit: selected.priceUnit,
+      materialId: selected.id,
+    );
+    _update(p.copyWith(costLines: lines));
+    _snack('Tertaut ke Master: ${selected.name}.');
+  }
+
+  Future<void> _editMaterialDialog([MaterialItem? existing]) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final priceCtrl = TextEditingController(
+      text: existing != null ? existing.unitPrice.toStringAsFixed(0) : '',
+    );
+    var group = existing?.group ?? CostGroup.bahan;
+    var priceUnit = existing?.priceUnit ?? 'kg';
+
+    final saved = await showDialog<MaterialItem>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: ValuaTheme.card,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ValuaTheme.radiusCard)),
+          title: Text(existing == null ? 'Tambah Master Bahan' : 'Ubah Master Bahan'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  key: const Key('material-name-field'),
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nama bahan'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<CostGroup>(
+                  value: group,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Kelompok'),
+                  items: const [
+                    DropdownMenuItem(value: CostGroup.bahan, child: Text('Bahan baku')),
+                    DropdownMenuItem(value: CostGroup.kemasan, child: Text('Kemasan & packing')),
+                    DropdownMenuItem(value: CostGroup.overhead, child: Text('Overhead batch')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDlg(() => group = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const Key('material-price-field'),
+                  controller: priceCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Harga satuan (Rp)'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: supportedUnits.contains(priceUnit) ? priceUnit : 'kg',
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'per satuan'),
+                  items: supportedUnits.map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
+                  onChanged: (v) {
+                    if (v != null) setDlg(() => priceUnit = v);
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+            FilledButton(
+              onPressed: () {
+                final name = nameCtrl.text.trim();
+                final price = double.tryParse(priceCtrl.text.replaceAll(',', '.'));
+                if (name.isEmpty || price == null || !price.isFinite || price < 0) return;
+                Navigator.pop(
+                  ctx,
+                  existing != null
+                      ? existing.copyWith(name: name, group: group, unitPrice: price, priceUnit: priceUnit)
+                      : MaterialItem(
+                          id: 'mat-${DateTime.now().microsecondsSinceEpoch}',
+                          name: name,
+                          group: group,
+                          unitPrice: price,
+                          priceUnit: priceUnit,
+                          updatedAt: DateTime.now().millisecondsSinceEpoch,
+                        ),
+                );
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == null) return;
+    if (existing == null) {
+      if (_materials.length >= ProductStorage.maxMaterials) {
+        _snack('Maksimal ${ProductStorage.maxMaterials} master bahan.');
+        return;
+      }
+      await _persistMaterials([..._materials, saved]);
+      _snack('Master bahan ditambahkan.');
+    } else {
+      await _persistMaterials([
+        for (final m in _materials) m.id == saved.id ? saved : m,
+      ]);
+      final affectedCount = _products.where((p) => p.costLines.any((l) => l.materialId == saved.id)).length;
+      final nextProducts = ProductStorage.applyMaterialUpdate(_products, saved);
+      await _persist(nextProducts);
+      final warned = nextProducts.where((p) => p.costLines.any((l) => l.materialId == saved.id) && _hasMarginWarning(p)).length;
+      _snack(
+        affectedCount > 0
+            ? 'Harga bahan diperbarui · $affectedCount produk terhitung ulang${warned > 0 ? ' ($warned margin tipis)' : ''}.'
+            : 'Master bahan diperbarui.',
+      );
+    }
+  }
+
+  Future<void> _deleteMaterial(MaterialItem item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: ValuaTheme.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ValuaTheme.radiusCard)),
+        title: const Text('Hapus Master Bahan?'),
+        content: Text('"${item.name}" akan dihapus dari Master Bahan. Produk tertaut tetap menyimpan harga terakhir.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: ValuaTheme.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _persistMaterials(_materials.where((m) => m.id != item.id).toList());
+    final nextProducts = ProductStorage.unlinkMaterial(_products, item.id);
+    await _persist(nextProducts);
+    _snack('Master bahan dihapus.');
   }
 
   void _update(Product next) {
@@ -125,6 +418,10 @@ class _ValuaHomeState extends State<ValuaHome> {
   }
 
   void _newProduct() async {
+    if (_products.length >= ProductStorage.maxProducts) {
+      _snack('Maksimal ${ProductStorage.maxProducts} produk tersimpan.');
+      return;
+    }
     final p = Product.empty();
     await _persist([..._products, p]);
     setState(() {
@@ -135,9 +432,16 @@ class _ValuaHomeState extends State<ValuaHome> {
   }
 
   void _duplicate(Product product) {
+    if (_products.length >= ProductStorage.maxProducts) {
+      _snack('Maksimal ${ProductStorage.maxProducts} produk tersimpan.');
+      return;
+    }
+    final copyName = '${product.name} (salinan)';
     final copy = Product(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      name: '${product.name} (salinan)',
+      name: copyName.length > ProductStorage.maxTextLength
+          ? copyName.substring(0, ProductStorage.maxTextLength)
+          : copyName,
       category: product.category,
       costLines: product.costLines,
       outputQuantity: product.outputQuantity,
@@ -180,7 +484,7 @@ class _ValuaHomeState extends State<ValuaHome> {
 
   Future<void> _export() async {
     try {
-      await _storage.shareBackup(_products);
+      await _storage.shareBackup(_products, _materials);
     } catch (e) {
       _snack('Gagal mengekspor: $e');
     }
@@ -188,9 +492,9 @@ class _ValuaHomeState extends State<ValuaHome> {
 
   Future<void> _import() async {
     try {
-      final imported = await _storage.pickAndParseBackup();
+      final backup = await _storage.pickAndParseBackupData();
       final next = List<Product>.from(_products);
-      for (final item in imported) {
+      for (final item in backup.products) {
         final index = next.indexWhere((p) => p.id == item.id);
         if (index >= 0) {
           next[index] = item;
@@ -198,10 +502,28 @@ class _ValuaHomeState extends State<ValuaHome> {
           next.add(item);
         }
       }
+      if (next.length > ProductStorage.maxProducts) {
+        _snack('Total produk melebihi batas ${ProductStorage.maxProducts} item.');
+        return;
+      }
+      final nextMaterials = List<MaterialItem>.from(_materials);
+      for (final mat in backup.materials) {
+        final idx = nextMaterials.indexWhere((m) => m.id == mat.id);
+        if (idx >= 0) {
+          nextMaterials[idx] = mat;
+        } else {
+          nextMaterials.add(mat);
+        }
+      }
+      if (nextMaterials.length > ProductStorage.maxMaterials) {
+        _snack('Total master bahan melebihi batas ${ProductStorage.maxMaterials} item.');
+        return;
+      }
+      await _persistMaterials(nextMaterials);
       await _persist(next);
       setState(() => _selectedId ??= next.firstOrNull?.id);
       _recompute();
-      _snack('${imported.length} produk berhasil diimpor.');
+      _snack('${backup.products.length} produk berhasil diimpor.');
     } on StorageException catch (e) {
       _snack(e.message);
     } catch (e) {
@@ -335,6 +657,10 @@ class _ValuaHomeState extends State<ValuaHome> {
                     onPressed: () {
                       final p = _current;
                       if (p == null) return;
+                      if (p.costLines.length + parsed!.lines.length > ProductStorage.maxCostLines) {
+                        _snack('Maksimal ${ProductStorage.maxCostLines} baris biaya per produk.');
+                        return;
+                      }
                       _update(p.copyWith(costLines: [...p.costLines, ...parsed!.lines.map((d) => d.toCostLine())]));
                       Navigator.pop(ctx);
                       _snack('${parsed!.lines.length} baris ditambahkan. Periksa baris bertanda perlu_cek.');
@@ -350,10 +676,18 @@ class _ValuaHomeState extends State<ValuaHome> {
     );
   }
 
+  bool _hasMarginWarning(Product p) {
+    try {
+      return _calculator.calculate(p.toHppInput()).channels.any((c) => c.warning);
+    } catch (_) {
+      return false;
+    }
+  }
+
   String _hppLabel(Product p) {
     try {
       return '${ValuaTheme.rupiahDesimal(_calculator.calculate(p.toHppInput()).hppPerUnit)} / ${p.outputUnit}';
-    } on HppValidationError {
+    } catch (_) {
       return 'Periksa input';
     }
   }
@@ -374,7 +708,11 @@ class _ValuaHomeState extends State<ValuaHome> {
                       product: p,
                       result: _result,
                       error: _error,
+                      materials: _materials,
                       onUpdate: _update,
+                      onSaveLineToMaster: _saveLineToMaster,
+                      onPickLineFromMaster: _pickLineFromMaster,
+                      onUnlinkLine: _unlinkLine,
                       onPaste: _showPasteSheet,
                       onCalculate: _calculateAndShowChannels,
                     )
@@ -386,11 +724,30 @@ class _ValuaHomeState extends State<ValuaHome> {
                       product: p,
                       result: _result,
                       error: _error,
+                      marketMode: _marketMode,
+                      marketResult: _marketResult,
+                      marketError: _marketError,
+                      onToggleMarketMode: (isMarket) {
+                        setState(() => _marketMode = isMarket);
+                        if (isMarket && p.marketPrice <= 0 && p.targetNet > 0) {
+                          _update(p.copyWith(marketPrice: p.targetNet));
+                        } else {
+                          setState(_recompute);
+                        }
+                      },
+                      onMarketPriceChanged: (price) => _update(p.copyWith(marketPrice: price)),
                       onEditChannel: _editChannel,
                     )
                   else
                     const SizedBox.shrink(),
                   _productsTab(),
+                  MaterialsTab(
+                    materials: _materials,
+                    products: _products,
+                    onAdd: () => _editMaterialDialog(),
+                    onEdit: _editMaterialDialog,
+                    onDelete: _deleteMaterial,
+                  ),
                   _dataTab(),
                 ],
               ),
@@ -405,6 +762,7 @@ class _ValuaHomeState extends State<ValuaHome> {
                 NavigationDestination(icon: Icon(Icons.calculate_outlined), label: 'Hitung'),
                 NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Kanal'),
                 NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Produk'),
+                NavigationDestination(icon: Icon(Icons.inventory_outlined), label: 'Bahan'),
                 NavigationDestination(icon: Icon(Icons.backup_outlined), label: 'Data'),
               ],
             ),
@@ -412,10 +770,10 @@ class _ValuaHomeState extends State<ValuaHome> {
   }
 
   Widget _productsTab() => ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           const BrandHeading('Produk'),
-          const SizedBox(height: 6),
+          const SizedBox(height: ValuaTheme.spaceSm),
           Text('${_products.length} produk tersimpan lokal di perangkat ini.',
               style: const TextStyle(color: ValuaTheme.muted, fontSize: 14)),
           const SizedBox(height: ValuaTheme.sectionGap),
@@ -428,8 +786,12 @@ class _ValuaHomeState extends State<ValuaHome> {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text(product.name,
-                          style: const TextStyle(color: ValuaTheme.ink, fontSize: 17, fontWeight: FontWeight.w800))),
+                      Expanded(
+                        child: Text(
+                          product.name,
+                          style: const TextStyle(color: ValuaTheme.ink, fontSize: 17, fontWeight: FontWeight.w800),
+                        ),
+                      ),
                       if (product.id == _selectedId)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -438,6 +800,14 @@ class _ValuaHomeState extends State<ValuaHome> {
                         ),
                     ],
                   ),
+                  if (_hasMarginWarning(product)) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(999)),
+                      child: const Text('Margin tipis', style: TextStyle(color: ValuaTheme.danger, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Text(_hppLabel(product),
                       style: const TextStyle(color: ValuaTheme.green, fontSize: 22, fontWeight: FontWeight.w800)),
@@ -481,10 +851,10 @@ class _ValuaHomeState extends State<ValuaHome> {
       );
 
   Widget _dataTab() => ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           const BrandHeading('Data & cadangan'),
-          const SizedBox(height: 6),
+          const SizedBox(height: ValuaTheme.spaceSm),
           const Text('Semua data tetap di perangkatmu. Tanpa akun, tanpa internet.',
               style: TextStyle(color: ValuaTheme.muted, fontSize: 14)),
           const SizedBox(height: ValuaTheme.sectionGap),
@@ -492,17 +862,19 @@ class _ValuaHomeState extends State<ValuaHome> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionTitle('Backup JSON'),
+                const SectionTitle('Cadangan & Pindah Data'),
                 const SizedBox(height: 8),
-                const Text('Ekspor semua produk untuk disimpan, lalu impor kembali bila perlu.',
-                    style: TextStyle(color: ValuaTheme.muted, fontSize: 13, height: 1.45)),
-                const SizedBox(height: 14),
-                GreenPillButton('Ekspor backup', icon: Icons.download_outlined, onPressed: _export),
-                const SizedBox(height: 10),
+                const Text(
+                  'Simpan salinan daftar produk dan Master Bahan ke satu file agar aman saat ganti HP atau hapus aplikasi.',
+                  style: TextStyle(color: ValuaTheme.muted, fontSize: 13, height: 1.45),
+                ),
+                const SizedBox(height: 16),
+                GreenPillButton('Simpan Salinan Data', icon: Icons.download_outlined, onPressed: _export),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _import,
                   icon: const Icon(Icons.upload_outlined, size: 18),
-                  label: const Text('Impor backup'),
+                  label: const Text('Muat Salinan Data'),
                 ),
               ],
             ),
@@ -514,9 +886,9 @@ class _ValuaHomeState extends State<ValuaHome> {
               children: [
                 SectionTitle('Tentang Valua'),
                 SizedBox(height: 8),
-                Text('Valua 1.0.0 · Gratis untuk UMKM', style: TextStyle(color: ValuaTheme.greenDeep, fontSize: 13, fontWeight: FontWeight.w700)),
+                Text('Valua 1.1.0-beta · Gratis untuk UMKM', style: TextStyle(color: ValuaTheme.greenDeep, fontSize: 13, fontWeight: FontWeight.w700)),
                 SizedBox(height: 4),
-                Text('Hitung HPP per unit, konversi satuan, dan bandingkan harga per kanal penjualan secara offline.',
+                Text('Hitung HPP per unit, bank harga bahan, cek harga pasar, dan bandingkan kanal penjualan secara offline.',
                     style: TextStyle(color: ValuaTheme.muted, fontSize: 13, height: 1.45)),
               ],
             ),

@@ -50,6 +50,68 @@ void main() {
       expect(restored.first.name, backup.products.first.name);
       expect(restored.first.costLines.length, product.costLines.length);
     });
+
+    test('menolak backup melebihi batas 2 MB atau produk berlebihan', () {
+      final oversized = '{"schemaVersion":"1.0.0","products":["${'a' * (ProductStorage.maxBackupBytes + 10)}"]}';
+      expect(
+        () => ProductStorage.parseBackup(oversized),
+        throwsA(isA<StorageException>().having((e) => e.message, 'message', contains('2 MB'))),
+      );
+
+      final single = Product.sampleKopiSusu().toJson();
+      final tooMany = jsonEncode({
+        'schemaVersion': '1.0.0',
+        'products': List.filled(ProductStorage.maxProducts + 1, single),
+      });
+      expect(
+        () => ProductStorage.parseBackup(tooMany),
+        throwsA(isA<StorageException>().having((e) => e.message, 'message', contains('500'))),
+      );
+    });
+
+    test('backup v2 menyimpan master bahan, cascade update, dan auto-unlink', () {
+      const mat = MaterialItem(
+        id: 'mat-kopi',
+        name: 'Kopi bubuk',
+        group: CostGroup.bahan,
+        unitPrice: 96000,
+        priceUnit: 'kg',
+        updatedAt: 1000,
+      );
+      final base = Product.sampleKopiSusu();
+      final linked = base.copyWith(costLines: [
+        CostLine(
+          group: CostGroup.bahan,
+          name: 'Kopi bubuk',
+          quantity: 250,
+          unit: 'g',
+          unitPrice: 96000,
+          priceUnit: 'kg',
+          materialId: mat.id,
+        ),
+        ...base.costLines.skip(1),
+      ]);
+      final rawV2 = jsonEncode(ValuaBackup(
+        schemaVersion: '2.0.0',
+        exportedAt: 123456,
+        products: [linked],
+        materials: [mat],
+      ).toJson());
+
+      final restored = ProductStorage.parseBackupData(rawV2);
+      expect(restored.materials.length, 1);
+      expect(restored.products.first.costLines.first.materialId, mat.id);
+
+      final updated = ProductStorage.applyMaterialUpdate(
+        restored.products,
+        mat.copyWith(unitPrice: 200000),
+      );
+      expect(updated.first.costLines.first.unitPrice, 200000);
+
+      final unlinked = ProductStorage.unlinkMaterial(updated, mat.id);
+      expect(unlinked.first.costLines.first.materialId, isNull);
+      expect(unlinked.first.costLines.first.unitPrice, 200000);
+    });
   });
 
   group('UI Valua (layar 360x800)', () {
@@ -152,9 +214,7 @@ void main() {
       await reveal(tester, find.byKey(const ValueKey('line-0-name')));
 
       expect(fieldText(tester, find.byKey(const ValueKey('line-0-name'))), 'Kain kanvas');
-      final state = tester.state<ScrollableState>(find.byType(Scrollable).first);
-      state.position.jumpTo(0);
-      await tester.pumpAndSettle();
+      await reveal(tester, find.byKey(const Key('target-net')));
       expect(fieldText(tester, find.byKey(const Key('target-net'))), '25000');
     });
 
@@ -206,11 +266,51 @@ void main() {
       await tester.pumpWidget(const ValuaApp());
       await tester.pumpAndSettle();
       await openTab(tester, 'Data');
-      await tester.tap(find.text('Impor backup'));
+      await tester.tap(find.text('Muat Salinan Data'));
       await tester.pumpAndSettle();
       expect(find.text('1 produk berhasil diimpor.'), findsOneWidget);
       await openTab(tester, 'Hitung');
       expect(find.text('Rp 8.500'), findsOneWidget);
+    });
+
+    testWidgets('mode Cek Harga Pasar menampilkan uang bersih dan peringatan margin', (tester) async {
+      setMobileViewport(tester);
+      await tester.pumpWidget(const ValuaApp());
+      await tester.pumpAndSettle();
+
+      await openTab(tester, 'Kanal');
+      await tester.tap(find.byKey(const Key('mode-market')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('market-price')), '12000');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rp 8.600'), findsOneWidget);
+      expect(find.textContaining('peringatan margin'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Master Bahan memperbarui HPP produk tertaut dan memunculkan badge Margin tipis', (tester) async {
+      setMobileViewport(tester);
+      await tester.pumpWidget(const ValuaApp());
+      await tester.pumpAndSettle();
+
+      await reveal(tester, find.byKey(const ValueKey('line-0-save-master')));
+      await tester.tap(find.byKey(const ValueKey('line-0-save-master')));
+      await tester.pumpAndSettle();
+      expect(find.text('Tertaut Master'), findsOneWidget);
+
+      await openTab(tester, 'Bahan');
+      expect(find.text('Kopi bubuk'), findsOneWidget);
+      await tester.tap(find.text('Ubah harga'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('material-price-field')), '240000');
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+
+      await openTab(tester, 'Produk');
+      expect(find.text('Margin tipis'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

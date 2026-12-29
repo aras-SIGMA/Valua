@@ -17,8 +17,13 @@ abstract final class ValuaTheme {
 
   static const double radiusCard = 24;
   static const double radiusControl = 12;
-  static const double gap = 14;
-  static const double sectionGap = 20;
+  static const double spaceXs = 4;
+  static const double spaceSm = 8;
+  static const double spaceMd = 12;
+  static const double spaceLg = 16;
+  static const double spaceXl = 24;
+  static const double gap = 16;
+  static const double sectionGap = 24;
 
   static ThemeData get data => ThemeData(
         useMaterial3: true,
@@ -47,7 +52,7 @@ abstract final class ValuaTheme {
           filled: true,
           fillColor: inset,
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           hintStyle: const TextStyle(color: muted, fontSize: 15),
           labelStyle: const TextStyle(color: greenDeep, fontSize: 13, fontWeight: FontWeight.w700),
           floatingLabelStyle: const TextStyle(color: greenDeep, fontSize: 13, fontWeight: FontWeight.w700),

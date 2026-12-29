@@ -9,12 +9,16 @@ class BrandHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
         children: [
-          Image.asset('assets/brand/logo-mark.png', width: 30, height: 30, filterQuality: FilterQuality.medium),
-          const SizedBox(width: 10),
+          Image.asset('assets/brand/logo-mark.png', width: 22, height: 22, filterQuality: FilterQuality.medium),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               title,
-              style: Theme.of(context).textTheme.headlineLarge?.copyWith(letterSpacing: -0.02),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.02,
+                  ),
             ),
           ),
         ],
@@ -32,7 +36,7 @@ class AppCard extends StatelessWidget {
     required this.child,
     this.borderColor,
     this.width,
-    this.padding = const EdgeInsets.all(18),
+    this.padding = const EdgeInsets.all(20),
   });
 
   @override
@@ -55,6 +59,46 @@ class FieldLabel extends StatelessWidget {
           text,
           style: const TextStyle(color: ValuaTheme.greenDeep, fontSize: 12, fontWeight: FontWeight.w700),
         ),
+      );
+}
+
+class StepHeader extends StatelessWidget {
+  final int step;
+  final String title;
+  final Widget? trailing;
+
+  const StepHeader({
+    super.key,
+    required this.step,
+    required this.title,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: ValuaTheme.greenSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '$step',
+              style: const TextStyle(color: ValuaTheme.greenDeep, fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(color: ValuaTheme.ink, fontSize: 17, fontWeight: FontWeight.w800, height: 1.25),
+            ),
+          ),
+          if (trailing != null) trailing!,
+        ],
       );
 }
 
