@@ -1,29 +1,29 @@
 {
-  "version": "1.0.0",
-  "releaseDate": "2026-12-27",
-  "notice": "Android & Windows 1.0.0 sudah tersedia di domain resmi ini. Unduh hanya dari sini lalu cocokkan checksum SHA-256.",
+  "version": "1.1.0-beta",
+  "releaseDate": "2026-12-29",
+  "notice": "Valua 1.1.0-beta (Anti-Boncos) tersedia untuk uji komunitas: Bank Harga Bahan & Cek Harga Pasar. Unduh hanya dari domain resmi ini lalu cocokkan checksum SHA-256.",
   "platforms": [
     {
       "platform": "android",
-      "version": "1.0.0",
-      "releaseDate": "2026-12-27",
-      "fileName": "valua-android-v1.0.0.apk",
-      "sizeBytes": 51883804,
-      "sha256": "f678b50c4945c8e50f8ed34b47ee68224739504fc85e8bf62e403879ee5e71f1",
+      "version": "1.1.0-beta",
+      "releaseDate": "2026-12-29",
+      "fileName": "valua-android-v1.1.0-beta.apk",
+      "sizeBytes": 52162384,
+      "sha256": "490a89c5e3b8a33c3bc2cf565e201bb52ff3d7be6b304297ec58ef44b7c12247",
       "available": true,
       "minRequirement": "Android 8.0 (API 26) atau lebih baru",
-      "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
+      "releaseNotes": "Beta Anti-Boncos: Master Bahan dengan cascade recalculate, Cek Harga Pasar, dan backup JSON v2 yang tetap membaca v1."
     },
     {
       "platform": "windows",
-      "version": "1.0.0",
-      "releaseDate": "2026-12-27",
-      "fileName": "valua-windows-v1.0.0.exe",
-      "sizeBytes": 8950784,
-      "sha256": "02070d87b842327b7f04c3ffdd0e43f59f592867a853872d390afc0abc7c7cc8",
+      "version": "1.1.0-beta",
+      "releaseDate": "2026-12-29",
+      "fileName": "valua-windows-v1.1.0-beta.exe",
+      "sizeBytes": 8980992,
+      "sha256": "53683cb993b4e2eece165de740cdb957e42133ff3b78aa544995a812f8505821",
       "available": true,
       "minRequirement": "Windows 10/11 64-bit + Microsoft Edge WebView2",
-      "releaseNotes": "Rilis perdana: HPP per unit, konversi satuan, simulasi 7 kanal, penyimpanan lokal."
+      "releaseNotes": "Beta Anti-Boncos: Master Bahan dengan cascade recalculate, Cek Harga Pasar, dan backup JSON v2 yang tetap membaca v1."
     }
   ]
 }
