@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:valua_hpp_core/hpp.dart';
 
@@ -205,8 +207,6 @@ class _ValuaHomeState extends State<ValuaHome> {
     final selected = await showDialog<MaterialItem>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: ValuaTheme.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ValuaTheme.radiusCard)),
         title: const Text('Ambil dari Master Bahan'),
         content: SizedBox(
           width: double.maxFinite,
@@ -255,8 +255,6 @@ class _ValuaHomeState extends State<ValuaHome> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          backgroundColor: ValuaTheme.card,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ValuaTheme.radiusCard)),
           title: Text(existing == null ? 'Tambah Master Bahan' : 'Ubah Master Bahan'),
           content: SingleChildScrollView(
             child: Column(
@@ -355,20 +353,21 @@ class _ValuaHomeState extends State<ValuaHome> {
   Future<void> _deleteMaterial(MaterialItem item) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ValuaTheme.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ValuaTheme.radiusCard)),
-        title: const Text('Hapus Master Bahan?'),
-        content: Text('"${item.name}" akan dihapus dari Master Bahan. Produk tertaut tetap menyimpan harga terakhir.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: ValuaTheme.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+      builder: (ctx) {
+        final c = ValuaColors.of(ctx);
+        return AlertDialog(
+          title: const Text('Hapus Master Bahan?'),
+          content: Text('"${item.name}" akan dihapus dari Master Bahan. Produk tertaut tetap menyimpan harga terakhir.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
     );
     if (ok != true) return;
     await _persistMaterials(_materials.where((m) => m.id != item.id).toList());
@@ -398,18 +397,19 @@ class _ValuaHomeState extends State<ValuaHome> {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ValuaTheme.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ValuaTheme.radiusCard)),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(color: ValuaTheme.green),
-            SizedBox(height: 18),
-            Text('Menghitung…', style: TextStyle(color: ValuaTheme.ink, fontSize: 17, fontWeight: FontWeight.w700)),
-          ],
-        ),
-      ),
+      builder: (ctx) {
+        final c = ValuaColors.of(ctx);
+        return AlertDialog(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(color: c.green),
+              const SizedBox(height: 18),
+              Text('Menghitung…', style: TextStyle(color: c.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        );
+      },
     );
     await Future<void>.delayed(const Duration(milliseconds: 320));
     if (!mounted) return;
@@ -459,20 +459,21 @@ class _ValuaHomeState extends State<ValuaHome> {
   Future<void> _confirmDelete(Product product) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ValuaTheme.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ValuaTheme.radiusCard)),
-        title: const Text('Hapus produk?'),
-        content: Text('"${product.name}" akan dihapus dari perangkat ini.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: ValuaTheme.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+      builder: (ctx) {
+        final c = ValuaColors.of(ctx);
+        return AlertDialog(
+          title: const Text('Hapus produk?'),
+          content: Text('"${product.name}" akan dihapus dari perangkat ini.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
     );
     if (ok != true) return;
     final next = _products.where((p) => p.id != product.id).toList();
@@ -537,8 +538,6 @@ class _ValuaHomeState extends State<ValuaHome> {
     final saved = await showDialog<ChannelConfig>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: ValuaTheme.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ValuaTheme.radiusCard)),
         title: Text(channel.label),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -581,98 +580,102 @@ class _ValuaHomeState extends State<ValuaHome> {
     if (p == null) return;
     final controller = TextEditingController();
     PasteParseResult? parsed;
+    final cSheet = ValuaColors.of(context);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: ValuaTheme.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.only(
-            left: 18, right: 18, top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionTitle('Tempel catatan belanja'),
-                const SizedBox(height: 8),
-                const Text(
-                  'Pemroses lokal (offline) membuat draf biaya. Baris yang tidak pasti ditandai perlu_cek.',
-                  style: TextStyle(color: ValuaTheme.muted, fontSize: 13, height: 1.45),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: controller,
-                  maxLines: 6,
-                  minLines: 4,
-                  decoration: const InputDecoration(
-                    hintText: 'Kopi bubuk 250 g @96000/kg\nGula pasir 500 g @14000/kg\nCup 10 pcs @1200/pcs',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (parsed?.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(parsed!.error!, style: const TextStyle(color: ValuaTheme.danger, fontSize: 13)),
-                  ),
-                GreenPillButton('Buat draf', icon: Icons.auto_fix_high_outlined, onPressed: () =>
-                    setSheet(() => parsed = PasteParser.parse(controller.text))),
-                if (parsed != null && parsed!.lines.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Text('${parsed!.lines.length} baris draf',
-                      style: const TextStyle(color: ValuaTheme.ink, fontSize: 16, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  for (final line in parsed!.lines)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: line.needsCheck ? ValuaTheme.warningSoft : ValuaTheme.inset,
-                        borderRadius: BorderRadius.circular(ValuaTheme.radiusControl),
-                        border: Border.all(color: line.needsCheck ? ValuaTheme.warning.withValues(alpha: 0.5) : ValuaTheme.insetBorder),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(child: Text(line.name, style: const TextStyle(color: ValuaTheme.ink, fontSize: 14, fontWeight: FontWeight.w700))),
-                              if (line.needsCheck)
-                                const Text('perlu_cek', style: TextStyle(color: ValuaTheme.warning, fontSize: 11, fontWeight: FontWeight.w700)),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text('${line.quantity} ${line.unit} × ${ValuaTheme.rupiah(line.unitPrice)}/${line.priceUnit} · ${line.group.name}',
-                              style: const TextStyle(color: ValuaTheme.muted, fontSize: 12)),
-                          if (line.reason != null)
-                            Text(line.reason!, style: const TextStyle(color: ValuaTheme.warning, fontSize: 12)),
-                        ],
-                      ),
-                    ),
+      backgroundColor: cSheet.cardSolid,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) {
+        final c = ValuaColors.of(ctx);
+        return StatefulBuilder(
+          builder: (ctx, setSheet) => Padding(
+            padding: EdgeInsets.only(
+              left: 18, right: 18, top: 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SectionTitle('Tempel catatan belanja'),
                   const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: () {
-                      final p = _current;
-                      if (p == null) return;
-                      if (p.costLines.length + parsed!.lines.length > ProductStorage.maxCostLines) {
-                        _snack('Maksimal ${ProductStorage.maxCostLines} baris biaya per produk.');
-                        return;
-                      }
-                      _update(p.copyWith(costLines: [...p.costLines, ...parsed!.lines.map((d) => d.toCostLine())]));
-                      Navigator.pop(ctx);
-                      _snack('${parsed!.lines.length} baris ditambahkan. Periksa baris bertanda perlu_cek.');
-                    },
-                    child: const Text('Tambahkan draf ke produk'),
+                  Text(
+                    'Pemroses lokal (offline) membuat draf biaya. Baris yang tidak pasti ditandai perlu_cek.',
+                    style: TextStyle(color: c.muted, fontSize: 13, height: 1.45),
                   ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: controller,
+                    maxLines: 6,
+                    minLines: 4,
+                    decoration: const InputDecoration(
+                      hintText: 'Kopi bubuk 250 g @96000/kg\nGula pasir 500 g @14000/kg\nCup 10 pcs @1200/pcs',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (parsed?.error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(parsed!.error!, style: TextStyle(color: c.danger, fontSize: 13)),
+                    ),
+                  GreenPillButton('Buat draf', icon: Icons.auto_fix_high_outlined, onPressed: () =>
+                      setSheet(() => parsed = PasteParser.parse(controller.text))),
+                  if (parsed != null && parsed!.lines.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    Text('${parsed!.lines.length} baris draf',
+                        style: TextStyle(color: c.ink, fontSize: 16, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 10),
+                    for (final line in parsed!.lines)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: line.needsCheck ? c.warningSoft : c.inset,
+                          borderRadius: BorderRadius.circular(ValuaTheme.radiusControl),
+                          border: Border.all(color: line.needsCheck ? c.warning.withValues(alpha: 0.5) : c.insetBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: Text(line.name, style: TextStyle(color: c.ink, fontSize: 14, fontWeight: FontWeight.w700))),
+                                if (line.needsCheck)
+                                  Text('perlu_cek', style: TextStyle(color: c.warning, fontSize: 11, fontWeight: FontWeight.w700)),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text('${line.quantity} ${line.unit} × ${ValuaTheme.rupiah(line.unitPrice)}/${line.priceUnit} · ${line.group.name}',
+                                style: TextStyle(color: c.muted, fontSize: 12)),
+                            if (line.reason != null)
+                              Text(line.reason!, style: TextStyle(color: c.warning, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      onPressed: () {
+                        final p = _current;
+                        if (p == null) return;
+                        if (p.costLines.length + parsed!.lines.length > ProductStorage.maxCostLines) {
+                          _snack('Maksimal ${ProductStorage.maxCostLines} baris biaya per produk.');
+                          return;
+                        }
+                        _update(p.copyWith(costLines: [...p.costLines, ...parsed!.lines.map((d) => d.toCostLine())]));
+                        Navigator.pop(ctx);
+                        _snack('${parsed!.lines.length} baris ditambahkan. Periksa baris bertanda perlu_cek.');
+                      },
+                      child: const Text('Tambahkan draf ke produk'),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -694,88 +697,104 @@ class _ValuaHomeState extends State<ValuaHome> {
 
   @override
   Widget build(BuildContext context) {
+    final c = ValuaColors.of(context);
     final p = _current;
-    return Scaffold(
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: ValuaTheme.green))
-          : SafeArea(
-              child: IndexedStack(
-                index: _tab,
-                children: [
-                  if (p != null)
-                    CalcTab(
-                      key: ValueKey('calc-${p.id}'),
-                      product: p,
-                      result: _result,
-                      error: _error,
+    return ValuaBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: _loading
+            ? Center(child: CircularProgressIndicator(color: c.green))
+            : SafeArea(
+                child: IndexedStack(
+                  index: _tab,
+                  children: [
+                    if (p != null)
+                      CalcTab(
+                        key: ValueKey('calc-${p.id}'),
+                        product: p,
+                        result: _result,
+                        error: _error,
+                        materials: _materials,
+                        onUpdate: _update,
+                        onSaveLineToMaster: _saveLineToMaster,
+                        onPickLineFromMaster: _pickLineFromMaster,
+                        onUnlinkLine: _unlinkLine,
+                        onPaste: _showPasteSheet,
+                        onCalculate: _calculateAndShowChannels,
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    if (p != null)
+                      ChannelsTab(
+                        key: ValueKey('channels-${p.id}'),
+                        product: p,
+                        result: _result,
+                        error: _error,
+                        marketMode: _marketMode,
+                        marketResult: _marketResult,
+                        marketError: _marketError,
+                        onToggleMarketMode: (isMarket) {
+                          setState(() => _marketMode = isMarket);
+                          if (isMarket && p.marketPrice <= 0 && p.targetNet > 0) {
+                            _update(p.copyWith(marketPrice: p.targetNet));
+                          } else {
+                            setState(_recompute);
+                          }
+                        },
+                        onMarketPriceChanged: (price) => _update(p.copyWith(marketPrice: price)),
+                        onEditChannel: _editChannel,
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    _productsTab(c),
+                    MaterialsTab(
                       materials: _materials,
-                      onUpdate: _update,
-                      onSaveLineToMaster: _saveLineToMaster,
-                      onPickLineFromMaster: _pickLineFromMaster,
-                      onUnlinkLine: _unlinkLine,
-                      onPaste: _showPasteSheet,
-                      onCalculate: _calculateAndShowChannels,
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  if (p != null)
-                    ChannelsTab(
-                      key: ValueKey('channels-${p.id}'),
-                      product: p,
-                      result: _result,
-                      error: _error,
-                      marketMode: _marketMode,
-                      marketResult: _marketResult,
-                      marketError: _marketError,
-                      onToggleMarketMode: (isMarket) {
-                        setState(() => _marketMode = isMarket);
-                        if (isMarket && p.marketPrice <= 0 && p.targetNet > 0) {
-                          _update(p.copyWith(marketPrice: p.targetNet));
-                        } else {
-                          setState(_recompute);
-                        }
-                      },
-                      onMarketPriceChanged: (price) => _update(p.copyWith(marketPrice: price)),
-                      onEditChannel: _editChannel,
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  _productsTab(),
-                  MaterialsTab(
-                    materials: _materials,
-                    products: _products,
-                    onAdd: () => _editMaterialDialog(),
-                    onEdit: _editMaterialDialog,
-                    onDelete: _deleteMaterial,
-                  ),
-                  _dataTab(),
-                ],
+                      products: _products,
+                      onAdd: () => _editMaterialDialog(),
+                      onEdit: _editMaterialDialog,
+                      onDelete: _deleteMaterial,
+                    ),
+                    _dataTab(c),
+                  ],
+                ),
               ),
-            ),
-      bottomNavigationBar: _loading
-          ? null
-          : NavigationBar(
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              selectedIndex: _tab,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.calculate_outlined), label: 'Hitung'),
-                NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Kanal'),
-                NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Produk'),
-                NavigationDestination(icon: Icon(Icons.inventory_outlined), label: 'Bahan'),
-                NavigationDestination(icon: Icon(Icons.backup_outlined), label: 'Data'),
-              ],
-            ),
+        bottomNavigationBar: _loading
+            ? null
+            : ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.navBar,
+                      border: Border(top: BorderSide(color: c.navBarBorder)),
+                    ),
+                    child: NavigationBar(
+                      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                      selectedIndex: _tab,
+                      onDestinationSelected: (i) => setState(() => _tab = i),
+                      destinations: const [
+                        NavigationDestination(icon: Icon(Icons.calculate_outlined), label: 'Hitung'),
+                        NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Kanal'),
+                        NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Produk'),
+                        NavigationDestination(icon: Icon(Icons.inventory_outlined), label: 'Bahan'),
+                        NavigationDestination(icon: Icon(Icons.backup_outlined), label: 'Data'),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+      ),
     );
   }
 
-  Widget _productsTab() => ListView(
+  Widget _productsTab(ValuaColors c) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           const BrandHeading('Produk'),
           const SizedBox(height: ValuaTheme.spaceSm),
           Text('${_products.length} produk tersimpan lokal di perangkat ini.',
-              style: const TextStyle(color: ValuaTheme.muted, fontSize: 14)),
+              style: TextStyle(color: c.muted, fontSize: 14)),
           const SizedBox(height: ValuaTheme.sectionGap),
           GreenPillButton('Produk baru', icon: Icons.add, onPressed: _newProduct),
           const SizedBox(height: ValuaTheme.gap),
@@ -789,14 +808,14 @@ class _ValuaHomeState extends State<ValuaHome> {
                       Expanded(
                         child: Text(
                           product.name,
-                          style: const TextStyle(color: ValuaTheme.ink, fontSize: 17, fontWeight: FontWeight.w800),
+                          style: TextStyle(color: c.ink, fontSize: 17, fontWeight: FontWeight.w800),
                         ),
                       ),
                       if (product.id == _selectedId)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(color: ValuaTheme.greenSoft, borderRadius: BorderRadius.circular(999)),
-                          child: const Text('Aktif', style: TextStyle(color: ValuaTheme.greenDeep, fontSize: 11, fontWeight: FontWeight.w700)),
+                          decoration: BoxDecoration(color: c.greenSoft, borderRadius: BorderRadius.circular(999)),
+                          child: Text('Aktif', style: TextStyle(color: c.greenDeep, fontSize: 11, fontWeight: FontWeight.w700)),
                         ),
                     ],
                   ),
@@ -804,16 +823,21 @@ class _ValuaHomeState extends State<ValuaHome> {
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(999)),
-                      child: const Text('Margin tipis', style: TextStyle(color: ValuaTheme.danger, fontSize: 11, fontWeight: FontWeight.w700)),
+                      decoration: BoxDecoration(color: c.dangerSoft, borderRadius: BorderRadius.circular(999)),
+                      child: Text('Margin tipis', style: TextStyle(color: c.danger, fontSize: 11, fontWeight: FontWeight.w700)),
                     ),
                   ],
                   const SizedBox(height: 8),
                   Text(_hppLabel(product),
-                      style: const TextStyle(color: ValuaTheme.green, fontSize: 22, fontWeight: FontWeight.w800)),
+                      style: TextStyle(
+                        color: c.greenDeep,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      )),
                   const SizedBox(height: 4),
                   Text('${product.category} · ${product.outputQuantity} ${product.outputUnit} / batch',
-                      style: const TextStyle(color: ValuaTheme.muted, fontSize: 12)),
+                      style: TextStyle(color: c.muted, fontSize: 12)),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -833,12 +857,12 @@ class _ValuaHomeState extends State<ValuaHome> {
                       IconButton(
                         tooltip: 'Duplikat',
                         onPressed: () => _duplicate(product),
-                        icon: const Icon(Icons.copy_outlined, color: ValuaTheme.muted),
+                        icon: Icon(Icons.copy_outlined, color: c.muted),
                       ),
                       IconButton(
                         tooltip: 'Hapus',
                         onPressed: () => _confirmDelete(product),
-                        icon: const Icon(Icons.delete_outline, color: ValuaTheme.danger),
+                        icon: Icon(Icons.delete_outline, color: c.danger),
                       ),
                     ],
                   ),
@@ -850,13 +874,13 @@ class _ValuaHomeState extends State<ValuaHome> {
         ],
       );
 
-  Widget _dataTab() => ListView(
+  Widget _dataTab(ValuaColors c) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           const BrandHeading('Data & cadangan'),
           const SizedBox(height: ValuaTheme.spaceSm),
-          const Text('Semua data tetap di perangkatmu. Tanpa akun, tanpa internet.',
-              style: TextStyle(color: ValuaTheme.muted, fontSize: 14)),
+          Text('Semua data tetap di perangkatmu. Tanpa akun, tanpa internet.',
+              style: TextStyle(color: c.muted, fontSize: 14)),
           const SizedBox(height: ValuaTheme.sectionGap),
           AppCard(
             child: Column(
@@ -864,9 +888,9 @@ class _ValuaHomeState extends State<ValuaHome> {
               children: [
                 const SectionTitle('Cadangan & Pindah Data'),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Simpan salinan daftar produk dan Master Bahan ke satu file agar aman saat ganti HP atau hapus aplikasi.',
-                  style: TextStyle(color: ValuaTheme.muted, fontSize: 13, height: 1.45),
+                  style: TextStyle(color: c.muted, fontSize: 13, height: 1.45),
                 ),
                 const SizedBox(height: 16),
                 GreenPillButton('Simpan Salinan Data', icon: Icons.download_outlined, onPressed: _export),
@@ -880,16 +904,17 @@ class _ValuaHomeState extends State<ValuaHome> {
             ),
           ),
           const SizedBox(height: ValuaTheme.gap),
-          const AppCard(
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionTitle('Tentang Valua'),
-                SizedBox(height: 8),
-                Text('Valua 1.1.0-beta · Gratis untuk UMKM', style: TextStyle(color: ValuaTheme.greenDeep, fontSize: 13, fontWeight: FontWeight.w700)),
-                SizedBox(height: 4),
+                const SectionTitle('Tentang Valua'),
+                const SizedBox(height: 8),
+                Text('Valua 1.1.0-beta · Gratis untuk UMKM',
+                    style: TextStyle(color: c.greenDeep, fontSize: 13, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
                 Text('Hitung HPP per unit, bank harga bahan, cek harga pasar, dan bandingkan kanal penjualan secara offline.',
-                    style: TextStyle(color: ValuaTheme.muted, fontSize: 13, height: 1.45)),
+                    style: TextStyle(color: c.muted, fontSize: 13, height: 1.45)),
               ],
             ),
           ),

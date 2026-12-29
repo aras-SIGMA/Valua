@@ -312,6 +312,36 @@ void main() {
       expect(find.text('Margin tipis'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('mode gelap (dark mode) merender seluruh tab tanpa error dan overflow', (tester) async {
+      setMobileViewport(tester);
+      await tester.pumpWidget(const ValuaApp(themeMode: ThemeMode.dark));
+      await tester.pumpAndSettle();
+      expect(find.text('Hitung HPP'), findsOneWidget);
+      await openTab(tester, 'Kanal');
+      expect(find.text('Harga per kanal'), findsOneWidget);
+      await openTab(tester, 'Bahan');
+      expect(find.text('Master Bahan'), findsOneWidget);
+      await openTab(tester, 'Data');
+      expect(find.text('Cadangan & Pindah Data'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('toggle tema mengganti terang ke gelap dan tersimpan', (tester) async {
+      setMobileViewport(tester);
+      await tester.pumpWidget(const ValuaApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('theme-toggle-Hitung HPP')));
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('valua_theme_mode_v1'), 'dark');
+
+      await tester.tap(find.byKey(const ValueKey('theme-toggle-Hitung HPP')));
+      await tester.pumpAndSettle();
+      expect(prefs.getString('valua_theme_mode_v1'), 'light');
+      expect(tester.takeException(), isNull);
+    });
   });
 }
 
