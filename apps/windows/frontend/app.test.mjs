@@ -176,7 +176,7 @@ function createHarness({ store = '[]' } = {}) {
   const toast = byId('div', 'toast');
   const tabbar = new FakeNode('nav');
   tabbar.setAttribute('class', 'tabbar');
-  for (const name of ['hitung', 'kanal', 'produk', 'data']) {
+  for (const name of ['hitung', 'kanal', 'produk', 'bahan', 'data']) {
     const btn = new FakeNode('button');
     btn.setAttribute('data-tab', name);
     btn.setAttribute('class', 'tab');
@@ -185,12 +185,15 @@ function createHarness({ store = '[]' } = {}) {
   root.append(tabbar);
 
   const writes = [];
+  const materialWrites = [];
   const factors = { g: 1, ons: 100, kg: 1000, ml: 1, L: 1000, cm: 1, m: 100, pcs: 1, unit: 1, porsi: 1, lembar: 1, kaleng: 1, batch: 1, lusin: 12, kodi: 20, gross: 144 };
   const dims = { g: 'mass', ons: 'mass', kg: 'mass', ml: 'volume', L: 'volume', cm: 'length', m: 'length', pcs: 'count', unit: 'count', porsi: 'count', lembar: 'count', kaleng: 'count', batch: 'count', lusin: 'count', kodi: 'count', gross: 'count' };
 
   const invoke = async (cmd, args = {}) => {
     if (cmd === 'read_store') return store;
     if (cmd === 'write_store') { writes.push(args.contents); return null; }
+    if (cmd === 'read_materials') return '[]';
+    if (cmd === 'write_materials') { materialWrites.push(args.contents); return null; }
     if (cmd === 'export_backup') return 'C:/Users/Prasanto/Documents/Valua/backup.json';
     if (cmd === 'open_path') return null;
     if (cmd === 'calculate_hpp') {
@@ -212,6 +215,29 @@ function createHarness({ store = '[]' } = {}) {
         return { id: ch.id, rawPrice: raw, price, netReceived: net, warning: net < hppPerUnit * 1.15 };
       });
       return { totals, hppPerUnit, channels };
+    }
+    if (cmd === 'evaluate_market_price') {
+      const input = args.input;
+      const sellingPrice = Number(args.sellingPrice);
+      if (!(sellingPrice > 0)) throw new Error('Harga jual pasar harus lebih dari 0.');
+      const base = await invoke('calculate_hpp', { input });
+      const ppnRate = input.ppnOnCommission ? 0.11 : 0;
+      const channels = input.channels.map((ch) => {
+        const commission = sellingPrice * ch.commissionRate;
+        const ppn = (commission + ch.fixedFee) * ppnRate;
+        const netReceived = sellingPrice - commission - ch.fixedFee - ppn;
+        const profit = netReceived - base.hppPerUnit;
+        const marginPercent = (profit / sellingPrice) * 100;
+        return {
+          id: ch.id,
+          sellingPrice,
+          netReceived,
+          profit,
+          marginPercent,
+          warning: netReceived < base.hppPerUnit * 1.15,
+        };
+      });
+      return { totals: base.totals, hppPerUnit: base.hppPerUnit, sellingPrice, channels };
     }
     return null;
   };
@@ -241,7 +267,7 @@ function createHarness({ store = '[]' } = {}) {
     confirm: () => true,
   });
   vm.runInContext(SOURCE, context, { filename: 'app.js' });
-  return { root, document, writes, invoke, topbarProduct, view, toast, importFile, newProduct };
+  return { root, document, writes, materialWrites, invoke, topbarProduct, view, toast, importFile, newProduct };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 20));
@@ -290,7 +316,7 @@ test('mengubah nama dan kategori produk tersimpan dan tampil di daftar produk', 
 test('tombol + pada stepper output mengubah HPP dan menyimpan data', async () => {
   const h = createHarness();
   await settle();
-  const stepper = h.view.querySelector('#view .card .stepper');
+  const stepper = h.document.getElementById('output-stepper');
   stepper.querySelector('[aria-label^="Tambah"]').click();
   await settle();
   assert.equal(stepper.querySelector('.val').value, '11');
@@ -383,4 +409,84 @@ test('CTA tidak membuka kanal ketika input produk tidak valid', async () => {
   assert.doesNotMatch(h.root.textContent, /Menghitung…/);
   assert.notEqual(h.document.querySelector('.page-title')?.textContent, 'Perbandingan kanal');
   assert.match(h.toast.textContent, /Periksa input produk/);
+});
+
+test('impor menolak file backup melebihi batas 2 MB sebelum memproses isi', async () => {
+  const h = createHarness();
+  await settle();
+  let textCalled = false;
+  h.importFile.files = [{
+    size: 3 * 1024 * 1024,
+    text: async () => { textCalled = true; return '{}'; },
+  }];
+  h.importFile.dispatchEvent({ type: 'change' });
+  await settle();
+  assert.equal(textCalled, false, 'file.text() tidak boleh dipanggil untuk file terlalu besar');
+  assert.match(h.toast.textContent, /melebihi batas 2 MB/);
+});
+
+test('impor menolak objek produk rusak tanpa merusak state produk yang ada', async () => {
+  const h = createHarness();
+  await settle();
+  const beforeCount = JSON.parse(h.writes.at(-1) || '[]').length || 2;
+  h.importFile.files = [{
+    size: 200,
+    text: async () => JSON.stringify({
+      schemaVersion: '1.0.0',
+      products: [{ id: 'rusak', costLines: [{ group: 'tidak_dikenal', quantity: -1, unitPrice: 0 }] }],
+    }),
+  }];
+  h.importFile.dispatchEvent({ type: 'change' });
+  await settle();
+  assert.match(h.toast.textContent, /rusak atau melebihi batas/);
+  h.document.querySelector('[data-tab="produk"]').click();
+  assert.equal(h.view.querySelectorAll('.product-item').length, beforeCount);
+});
+
+test('mode Cek Harga Pasar menampilkan uang bersih, margin, dan peringatan merah', async () => {
+  const h = createHarness();
+  await settle();
+  h.document.querySelector('[data-tab="kanal"]').click();
+  h.view.querySelector('[data-action="channel-mode"][data-mode="market"]').click();
+  await settle();
+  const priceInput = h.view.querySelector('[data-field="marketPrice"]');
+  assert.ok(priceInput, 'input harga pasar tampil');
+  priceInput.value = '12000';
+  priceInput.dispatchEvent({ type: 'input' });
+  await settle();
+  const gofood = h.view.querySelectorAll('.channel-row').find((n) => n.textContent.includes('GoFood'));
+  assert.ok(gofood, 'baris GoFood tampil di mode pasar');
+  assert.match(gofood.className, /\bwarn\b/);
+  assert.equal(gofood.querySelector('.channel-price').textContent, 'Rp 8.600');
+  assert.match(gofood.textContent, /untung Rp 100/);
+});
+
+test('Master Bahan: simpan, update harga cascade hitung ulang, dan auto-unlink saat dihapus', async () => {
+  const h = createHarness();
+  await settle();
+  // Simpan Kopi bubuk ke Master Bahan
+  h.view.querySelector('[data-action="save-line-master"][data-index="0"]').click();
+  await settle();
+  assert.equal(JSON.parse(h.materialWrites.at(-1)).length, 1);
+
+  // Buka tab Bahan dan naikkan harga Kopi bubuk jadi Rp 240.000/kg agar margin tipis
+  h.document.querySelector('[data-tab="bahan"]').click();
+  h.view.querySelector('[data-action="edit-material"]').click();
+  const dialog = h.root.querySelector('dialog');
+  dialog.querySelector('input[type="number"]').value = '240000';
+  dialog.querySelectorAll('button').find((b) => b.textContent === 'Simpan').click();
+  await settle();
+
+  assert.match(h.toast.textContent, /1 produk terhitung ulang/);
+  // Cek tab Produk memunculkan badge Margin tipis
+  h.document.querySelector('[data-tab="produk"]').click();
+  assert.match(h.view.textContent, /Margin tipis/);
+
+  // Hapus Master Bahan -> auto-unlink, harga terakhir di produk tetap aman (240000)
+  h.document.querySelector('[data-tab="bahan"]').click();
+  h.view.querySelector('[data-action="delete-material"]').click();
+  await settle();
+  const savedProducts = JSON.parse(h.writes.at(-1));
+  assert.equal(savedProducts[0].costLines[0].unitPrice, 240000);
+  assert.equal(savedProducts[0].costLines[0].materialId, undefined);
 });

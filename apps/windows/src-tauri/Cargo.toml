@@ -1,6 +1,6 @@
 [package]
 name = "valua-windows"
-version = "1.0.0"
+version = "1.1.0-beta"
 description = "Valua — Hitung HPP & Harga Jual Aman (Windows)"
 authors = ["Valua"]
 edition = "2021"

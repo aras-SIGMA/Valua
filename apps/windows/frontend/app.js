@@ -1,5 +1,15 @@
 const invoke = (cmd, args = {}) => window.__TAURI_INTERNALS__.invoke(cmd, args);
 
+const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
+const MAX_PRODUCTS = 500;
+const MAX_MATERIALS = 500;
+const MAX_COST_LINES = 200;
+const MAX_CHANNELS = 50;
+const MAX_TEXT_LEN = 120;
+const MAX_PASTE_LINES = 100;
+const MAX_PASTE_LINE_LEN = 300;
+const VALID_GROUPS = new Set(['bahan', 'kemasan', 'overhead']);
+
 const CATEGORIES = ['Kuliner', 'Fashion/Konveksi', 'Toko Online', 'Jasa', 'Lainnya'];
 const UNITS = [
   'g', 'ons', 'kg', 'ml', 'L', 'cm', 'm',
@@ -23,10 +33,14 @@ const CHANNEL_DEFAULTS = [
 
 const state = {
   products: [],
+  materials: [],
   selectedId: null,
   tab: 'hitung',
+  channelMode: 'target',
   result: null,
   error: null,
+  marketResult: null,
+  marketError: null,
   hppCache: new Map(),
   pasteDraft: null,
   pasteError: null,
@@ -104,6 +118,7 @@ function emptyProduct() {
     outputUnit: 'porsi',
     roundingStep: 500,
     targetNet: 0,
+    marketPrice: 0,
     ppnOnCommission: false,
     channels: clone(CHANNEL_DEFAULTS),
     updatedAt: Date.now(),
@@ -129,6 +144,7 @@ function sampleKopiSusu() {
     outputUnit: 'porsi',
     roundingStep: 500,
     targetNet: 12000,
+    marketPrice: 15000,
     ppnOnCommission: false,
     channels: clone(CHANNEL_DEFAULTS),
     updatedAt: Date.now(),
@@ -152,6 +168,7 @@ function sampleTotebag() {
     outputUnit: 'pcs',
     roundingStep: 1000,
     targetNet: 25000,
+    marketPrice: 30000,
     ppnOnCommission: false,
     channels: clone(CHANNEL_DEFAULTS),
     updatedAt: Date.now(),
@@ -167,26 +184,226 @@ function toast(message, isError = false) {
   toastTimer = setTimeout(() => { node.className = 'toast'; }, 4200);
 }
 
+function sanitizeMaterial(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.id !== 'string' || !raw.id.trim() || raw.id.length > MAX_TEXT_LEN) return null;
+  if (!VALID_GROUPS.has(raw.group)) return null;
+  const unitPrice = Number(raw.unitPrice);
+  if (!Number.isFinite(unitPrice) || unitPrice < 0) return null;
+  if (typeof raw.priceUnit !== 'string' || !raw.priceUnit || raw.priceUnit.length > 24) return null;
+  return {
+    id: raw.id.trim(),
+    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, MAX_TEXT_LEN) : 'Bahan',
+    group: raw.group,
+    unitPrice,
+    priceUnit: raw.priceUnit,
+    updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Math.trunc(Number(raw.updatedAt)) : Date.now(),
+  };
+}
+
+function sanitizeProduct(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.id !== 'string' || !raw.id.trim() || raw.id.length > MAX_TEXT_LEN) return null;
+  if (!Array.isArray(raw.costLines) || raw.costLines.length > MAX_COST_LINES) return null;
+  if (raw.channels !== undefined && (!Array.isArray(raw.channels) || raw.channels.length > MAX_CHANNELS)) return null;
+
+  const costLines = [];
+  for (const line of raw.costLines) {
+    if (!line || typeof line !== 'object' || !VALID_GROUPS.has(line.group)) return null;
+    const quantity = Number(line.quantity);
+    const unitPrice = Number(line.unitPrice);
+    if (!Number.isFinite(quantity) || !Number.isFinite(unitPrice) || quantity < 0 || unitPrice < 0) return null;
+    if (typeof line.unit !== 'string' || !line.unit || line.unit.length > 24) return null;
+    if (typeof line.priceUnit !== 'string' || !line.priceUnit || line.priceUnit.length > 24) return null;
+    costLines.push({
+      group: line.group,
+      name: typeof line.name === 'string' ? line.name.slice(0, MAX_TEXT_LEN) : 'Item',
+      quantity,
+      unit: line.unit,
+      unitPrice,
+      priceUnit: line.priceUnit,
+      ...(typeof line.materialId === 'string' && line.materialId.trim() && line.materialId.length <= MAX_TEXT_LEN
+        ? { materialId: line.materialId.trim() }
+        : {}),
+    });
+  }
+
+  let channels = clone(CHANNEL_DEFAULTS);
+  if (Array.isArray(raw.channels) && raw.channels.length > 0) {
+    const parsedChannels = [];
+    for (const ch of raw.channels) {
+      if (!ch || typeof ch !== 'object' || typeof ch.id !== 'string' || !ch.id || ch.id.length > 48) return null;
+      const commissionRate = Number(ch.commissionRate);
+      const fixedFee = Number(ch.fixedFee);
+      if (!Number.isFinite(commissionRate) || !Number.isFinite(fixedFee)) return null;
+      parsedChannels.push({
+        id: ch.id,
+        label: typeof ch.label === 'string' && ch.label ? ch.label.slice(0, MAX_TEXT_LEN) : ch.id,
+        commissionRate,
+        fixedFee,
+      });
+    }
+    channels = parsedChannels;
+  }
+
+  const outputQuantity = Number(raw.outputQuantity);
+  const roundingStep = Number(raw.roundingStep);
+  const targetNet = Number(raw.targetNet);
+  const marketPrice = raw.marketPrice === undefined ? 0 : Number(raw.marketPrice);
+  if (
+    !Number.isFinite(outputQuantity) ||
+    !Number.isFinite(roundingStep) ||
+    !Number.isFinite(targetNet) ||
+    !Number.isFinite(marketPrice) ||
+    marketPrice < 0
+  ) {
+    return null;
+  }
+
+  return {
+    id: raw.id.trim(),
+    name: typeof raw.name === 'string' ? raw.name.slice(0, MAX_TEXT_LEN) : 'Produk',
+    category: typeof raw.category === 'string' && CATEGORIES.includes(raw.category) ? raw.category : 'Lainnya',
+    costLines,
+    outputQuantity,
+    outputUnit: typeof raw.outputUnit === 'string' && raw.outputUnit && raw.outputUnit.length <= 24 ? raw.outputUnit : 'porsi',
+    roundingStep: Math.trunc(roundingStep),
+    targetNet,
+    marketPrice,
+    ppnOnCommission: Boolean(raw.ppnOnCommission),
+    channels,
+    updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Math.trunc(Number(raw.updatedAt)) : Date.now(),
+  };
+}
+
+let persistInFlight = false;
+let persistQueued = false;
 async function persist() {
+  if (persistInFlight) {
+    persistQueued = true;
+    return;
+  }
+  persistInFlight = true;
   try {
-    await invoke('write_store', { contents: JSON.stringify(state.products) });
+    do {
+      persistQueued = false;
+      await invoke('write_store', { contents: JSON.stringify(state.products) });
+    } while (persistQueued);
   } catch (e) {
     toast(String(e), true);
+  } finally {
+    persistInFlight = false;
   }
 }
 
-async function recompute() {
-  state.hppCache = new Map();
+let persistMaterialsInFlight = false;
+let persistMaterialsQueued = false;
+async function persistMaterials() {
+  if (persistMaterialsInFlight) {
+    persistMaterialsQueued = true;
+    return;
+  }
+  persistMaterialsInFlight = true;
+  try {
+    do {
+      persistMaterialsQueued = false;
+      await invoke('write_materials', { contents: JSON.stringify(state.materials) });
+    } while (persistMaterialsQueued);
+  } catch (e) {
+    toast(String(e), true);
+  } finally {
+    persistMaterialsInFlight = false;
+  }
+}
+
+async function applyMaterialCascade(material) {
+  let affected = 0;
   for (const p of state.products) {
+    let touched = false;
+    for (const line of p.costLines) {
+      if (line.materialId === material.id) {
+        line.unitPrice = material.unitPrice;
+        line.priceUnit = material.priceUnit;
+        touched = true;
+      }
+    }
+    if (touched) {
+      p.updatedAt = Date.now();
+      affected++;
+    }
+  }
+  await persistMaterials();
+  if (affected > 0) await persist();
+  await recompute();
+  let warned = 0;
+  for (const p of state.products) {
+    const uses = p.costLines.some((l) => l.materialId === material.id);
+    const cached = state.hppCache.get(p.id);
+    if (uses && cached?.channels?.some((c) => c.warning)) warned++;
+  }
+  return { affected, warned };
+}
+
+async function unlinkMaterialFromProducts(materialId) {
+  let unlinked = 0;
+  for (const p of state.products) {
+    let touched = false;
+    for (const line of p.costLines) {
+      if (line.materialId === materialId) {
+        delete line.materialId;
+        touched = true;
+        unlinked++;
+      }
+    }
+    if (touched) p.updatedAt = Date.now();
+  }
+  state.materials = state.materials.filter((m) => m.id !== materialId);
+  await persistMaterials();
+  if (unlinked > 0) await persist();
+  return unlinked;
+}
+
+async function recompute(onlyId = null) {
+  const targets = onlyId
+    ? state.products.filter((p) => p.id === onlyId)
+    : state.products;
+  if (!onlyId) state.hppCache = new Map();
+  let lastErr = null;
+  for (const p of targets) {
     try {
       state.hppCache.set(p.id, await invoke('calculate_hpp', { input: toHppInput(p) }));
-    } catch {
+    } catch (e) {
       state.hppCache.delete(p.id);
+      if (p.id === state.selectedId) lastErr = String(e?.message || e || '');
     }
   }
   const p = currentProduct();
   state.result = p ? state.hppCache.get(p.id) || null : null;
-  state.error = state.result ? null : 'Periksa input produk.';
+  state.error = state.result
+    ? null
+    : (lastErr ? `Periksa input produk. ${lastErr}` : 'Periksa input produk.');
+
+  if (p && state.channelMode === 'market') {
+    const sellingPrice = Number(p.marketPrice) || 0;
+    if (sellingPrice > 0) {
+      try {
+        state.marketResult = await invoke('evaluate_market_price', {
+          input: toHppInput(p),
+          sellingPrice,
+        });
+        state.marketError = null;
+      } catch (e) {
+        state.marketResult = null;
+        state.marketError = String(e?.message || e || 'Periksa harga jual pasar.');
+      }
+    } else {
+      state.marketResult = null;
+      state.marketError = 'Masukkan harga jual pasar lebih dari Rp 0.';
+    }
+  } else {
+    state.marketResult = null;
+    state.marketError = null;
+  }
 }
 
 function dangerSummary() {
@@ -209,12 +426,14 @@ function refreshFragments() {
   const p = currentProduct();
   if (topbar) topbar.textContent = p ? p.name || 'Tanpa nama' : '';
   const summary = document.getElementById('summary-card');
-  if (summary && state.tab === 'hitung') {
+  if (summary && (state.tab === 'hitung' || state.tab === 'kanal')) {
     summary.replaceChildren(...headlineChildren());
     summary.classList.toggle('danger-border', dangerSummary());
   }
-  const channels = document.getElementById('channels-card');
-  if (channels && state.tab === 'kanal') channels.replaceChildren(...channelSectionChildren());
+  const channelsList = document.getElementById('channels-list-host');
+  if (channelsList && state.tab === 'kanal') {
+    channelsList.replaceChildren(...channelListChildren());
+  }
   syncTabs();
 }
 
@@ -228,6 +447,7 @@ function render() {
   if (state.tab === 'hitung') view.append(...hitungChildren());
   else if (state.tab === 'kanal') view.append(...kanalChildren());
   else if (state.tab === 'produk') view.append(...produkChildren());
+  else if (state.tab === 'bahan') view.append(...bahanChildren());
   else view.append(...dataChildren());
 }
 
@@ -262,7 +482,7 @@ function outputStep(unit) {
   return unit === 'porsi' || unit === 'pcs' ? 1 : 0.5;
 }
 
-function stepperNode(value, step, dataset, label = 'Jumlah') {
+function stepperNode(value, step, dataset, label = 'Jumlah', id = null) {
   const valNode = el('input', {
     type: 'number', step: 'any', min: '0', class: 'val',
     'aria-label': label, value: formatQty(value).replace(',', '.'), dataset,
@@ -273,7 +493,7 @@ function stepperNode(value, step, dataset, label = 'Jumlah') {
     valNode.value = formatQty(next).replace(',', '.');
     applyDataset(dataset, next);
   };
-  return el('div', { class: 'stepper' }, [
+  return el('div', { class: 'stepper', ...(id ? { id } : {}) }, [
     el('button', { type: 'button', 'aria-label': `Kurangi ${label}`, text: '−', onclick: () => change(-step) }),
     valNode,
     el('button', { type: 'button', 'aria-label': `Tambah ${label}`, text: '+', onclick: () => change(step) }),
@@ -292,7 +512,7 @@ async function applyDataset(ds, value) {
   }
   p.updatedAt = Date.now();
   await persist();
-  await recompute();
+  await recompute(p.id);
   refreshFragments();
 }
 
@@ -301,6 +521,13 @@ function unitSelect(value, dataset, label = 'Satuan') {
   return el('label', { class: 'field' }, [
     el('span', { text: label }),
     el('select', { dataset }, options.map((u) => el('option', { value: u, selected: u === value, text: u }))),
+  ]);
+}
+
+function stepHeading(num, title) {
+  return el('div', { class: 'step-heading' }, [
+    el('span', { class: 'step-num', 'aria-hidden': 'true', text: String(num) }),
+    el('h2', { text: title }),
   ]);
 }
 
@@ -313,7 +540,7 @@ function hitungChildren() {
     el('div', { class: 'identity-row' }, [
       el('label', { class: 'field grow' }, [
         el('span', { text: 'Nama produk' }),
-        el('input', { type: 'text', value: p.name, dataset: { field: 'name' } }),
+        el('input', { type: 'text', maxlength: String(MAX_TEXT_LEN), value: p.name, dataset: { field: 'name' } }),
       ]),
       el('label', { class: 'field category-field' }, [
         el('span', { text: 'Kategori' }),
@@ -321,15 +548,51 @@ function hitungChildren() {
           el('option', { value: c, selected: c === p.category, text: c }))),
       ]),
     ]),
-    el('div', { class: `card${state.error ? ' danger-border' : ''}`, id: 'summary-card' }, headlineChildren()),
+    el('div', { class: `card${dangerSummary() ? ' danger-border' : ''}`, id: 'summary-card' }, headlineChildren()),
     el('div', { class: 'card' }, [
-      el('div', { class: 'section-head' }, [el('h2', { text: 'Batch & target' })]),
-      el('span', { class: 'field-label', text: 'Jumlah output per batch' }),
+      el('div', { class: 'section-head' }, [
+        stepHeading(1, `Catat biaya produksi (${p.costLines.length})`),
+        el('button', {
+          type: 'button', class: 'pill pill-ghost pill-sm',
+          dataset: { action: 'paste-sheet' }, text: 'Tempel catatan',
+        }),
+      ]),
+      el('p', {
+        class: 'section-desc',
+        text: 'Masukkan semua biaya dalam satu kali produksi (batch): bahan baku, kemasan/packing, dan overhead.',
+      }),
+      ...GROUPS.flatMap((g) => {
+        const indexes = p.costLines.map((line, i) => (line.group === g.id ? i : -1)).filter((i) => i >= 0);
+        return [
+          el('div', { class: 'group-head' }, [
+            el('div', { class: 'group-label', text: g.title }),
+            el('button', {
+              type: 'button', class: 'pill pill-ghost pill-sm',
+              dataset: { action: 'add-line', group: g.id }, text: `+ ${g.title.split(' ')[0]}`,
+            }),
+          ]),
+          ...indexes.map((i) => costLineNode(i, p.costLines[i])),
+          ...(indexes.length ? [] : [el('p', { class: 'tiny', text: 'Belum ada baris di kelompok ini.' })]),
+        ];
+      }),
+    ]),
+    el('div', { class: 'card' }, [
+      el('div', { class: 'section-head' }, [stepHeading(2, 'Hasil produksi (output per batch)')]),
+      el('p', {
+        class: 'section-desc',
+        text: 'Dari total biaya di atas, berapa porsi, pcs, atau paket yang dihasilkan?',
+      }),
       el('div', { class: 'grid-2' }, [
-        stepperNode(p.outputQuantity, step, { field: 'outputQuantity' }, 'Jumlah output'),
+        el('div', {}, [
+          el('span', { class: 'field-label', text: 'Jumlah hasil' }),
+          stepperNode(p.outputQuantity, step, { field: 'outputQuantity' }, 'Jumlah output', 'output-stepper'),
+        ]),
         unitSelect(p.outputUnit, { field: 'outputUnit' }, 'Satuan output'),
       ]),
-      el('label', { class: 'field', style: 'margin-top:12px' }, [
+    ]),
+    el('div', { class: 'card' }, [
+      el('div', { class: 'section-head' }, [stepHeading(3, 'Target untung & aturan harga')]),
+      el('label', { class: 'field' }, [
         el('span', { text: 'Target uang bersih per unit (Rp)' }),
         el('input', { type: 'number', step: 'any', min: '0', value: p.targetNet, dataset: { field: 'targetNet' } }),
       ]),
@@ -342,35 +605,10 @@ function hitungChildren() {
       el('div', { class: 'switch-row' }, [
         el('div', {}, [
           el('div', { style: 'font-weight:700', text: 'PPN 11% atas komisi' }),
-          el('div', { class: 'tiny', text: 'Bila kanal memungut PPN atas potongan.' }),
+          el('div', { class: 'tiny', text: 'Aktifkan bila ojol/marketplace memungut PPN atas potongan.' }),
         ]),
         el('input', { type: 'checkbox', checked: p.ppnOnCommission, dataset: { field: 'ppnOnCommission' } }),
       ]),
-    ]),
-    el('div', { class: 'card' }, [
-      el('div', { class: 'section-head' }, [
-        el('h2', { text: `Daftar biaya (${p.costLines.length})` }),
-        el('button', {
-          type: 'button', class: 'pill pill-ghost pill-sm',
-          dataset: { action: 'add-line', group: 'bahan' }, text: '+ Tambah biaya',
-        }),
-      ]),
-      ...GROUPS.flatMap((g) => {
-        const indexes = p.costLines.map((line, i) => (line.group === g.id ? i : -1)).filter((i) => i >= 0);
-        return [
-          el('div', { class: 'group-label', text: g.title }),
-          ...indexes.map((i) => costLineNode(i, p.costLines[i])),
-          ...(indexes.length ? [] : [el('p', { class: 'tiny', text: 'Belum ada baris.' })]),
-        ];
-      }),
-    ]),
-    el('div', { class: 'card' }, [
-      el('div', { class: 'section-head' }, [el('h2', { text: 'Tempel catatan belanja' })]),
-      el('p', { class: 'section-desc', text: 'Pemroses lokal (offline) membuat draf biaya. Baris yang tidak pasti ditandai perlu_cek.' }),
-      el('button', {
-        type: 'button', class: 'pill pill-ghost pill-sm',
-        dataset: { action: 'paste-sheet' }, text: 'Tempel & buat draf',
-      }),
     ]),
     el('button', {
       type: 'button', class: 'pill pill-primary',
@@ -386,7 +624,7 @@ function costLineNode(index, line) {
     el('div', { class: 'cost-row-top' }, [
       el('label', { class: 'field grow' }, [
         el('span', { text: 'Nama item' }),
-        el('input', { type: 'text', value: line.name, dataset: { line: index, prop: 'name' } }),
+        el('input', { type: 'text', maxlength: String(MAX_TEXT_LEN), value: line.name, dataset: { line: index, prop: 'name' } }),
       ]),
       el('button', {
         type: 'button', class: 'icon-btn', title: 'Hapus baris',
@@ -405,26 +643,67 @@ function costLineNode(index, line) {
       unitSelect(line.priceUnit, { line: index, prop: 'priceUnit' }, 'per satuan'),
     ]),
     el('div', { class: 'cost-row-foot' }, [el('span', { text: 'Perkiraan (belum konversi)' }), sub]),
+    el('div', { class: 'cost-row-master' }, line.materialId
+      ? [
+          el('span', { class: 'badge-master', text: 'Tertaut Master' }),
+          el('button', {
+            type: 'button',
+            class: 'pill pill-ghost pill-sm',
+            dataset: { action: 'unlink-line', index: String(index) },
+            text: 'Lepas tautan',
+          }),
+        ]
+      : [
+          el('button', {
+            type: 'button',
+            class: 'pill pill-ghost pill-sm',
+            dataset: { action: 'save-line-master', index: String(index) },
+            text: 'Simpan ke Master',
+          }),
+          state.materials.length > 0
+            ? el('button', {
+                type: 'button',
+                class: 'pill pill-ghost pill-sm',
+                dataset: { action: 'pick-line-master', index: String(index) },
+                text: 'Ambil dari Master',
+              })
+            : null,
+        ]),
   ]);
 }
 
-function channelSectionChildren() {
+function channelListChildren() {
   const p = currentProduct();
-  const byId = new Map((state.result?.channels || []).map((r) => [r.id, r]));
+  const isMarket = state.channelMode === 'market';
+  if (isMarket && state.marketError) {
+    return [el('div', { class: 'alert danger', text: state.marketError })];
+  }
+  const byId = new Map(
+    ((isMarket ? state.marketResult?.channels : state.result?.channels) || []).map((r) => [r.id, r]),
+  );
   const list = el('div', { class: 'channel-list' });
   for (const ch of p.channels) {
     const r = byId.get(ch.id);
     const warn = Boolean(r?.warning);
-    const cls = warn ? 'warn' : r && r.price > 0 ? 'safe' : '';
+    const cls = warn ? 'warn' : r ? 'safe' : '';
+    const subText = isMarket
+      ? `${Math.round(ch.commissionRate * 100)}% + ${rupiah(ch.fixedFee)}${
+          r
+            ? ` · untung ${rupiah(r.profit)} (${r.marginPercent.toFixed(1).replace('.', ',')}%)`
+            : ''
+        }${warn ? ' · peringatan margin' : ''}`
+      : `${Math.round(ch.commissionRate * 100)}% + ${rupiah(ch.fixedFee)}${
+          r ? ` · bersih ${rupiah(r.netReceived)}` : ''
+        }${warn ? ' · peringatan margin' : ''}`;
+    const primaryAmount = isMarket
+      ? (r ? rupiah(r.netReceived) : '—')
+      : (r ? rupiah(r.price) : '—');
     list.append(el('div', { class: `channel-row ${cls}`, dataset: { action: 'edit-channel', id: ch.id } }, [
       el('div', {}, [
         el('div', { class: 'channel-name', text: ch.label }),
-        el('div', {
-          class: 'channel-sub',
-          text: `${Math.round(ch.commissionRate * 100)}% + ${rupiah(ch.fixedFee)}${r ? ` · bersih ${rupiah(r.netReceived)}` : ''}${warn ? ' · peringatan margin' : ''}`,
-        }),
+        el('div', { class: 'channel-sub', text: subText }),
       ]),
-      el('div', { class: 'channel-price', text: r ? rupiah(r.price) : '—' }),
+      el('div', { class: 'channel-price', text: primaryAmount }),
       el('div', { class: 'channel-actions' }, [
         el('button', {
           type: 'button', class: 'pill pill-ghost pill-sm', text: 'Ubah tarif',
@@ -432,11 +711,49 @@ function channelSectionChildren() {
       ]),
     ]));
   }
+  return [list];
+}
+
+function channelSectionChildren() {
+  const p = currentProduct();
+  const isMarket = state.channelMode === 'market';
   return [
     el('div', { class: 'section-head' }, [el('h2', { text: 'Perbandingan kanal' })]),
-    el('p', { class: 'section-desc', text: 'Ketuk kanal untuk mengubah komisi dan biaya tetap sesuai tarif tokomu.' }),
-    list,
-  ];
+    el('div', { class: 'chip-row', style: 'margin-bottom:14px' }, [
+      el('button', {
+        type: 'button',
+        class: `chip${!isMarket ? ' selected' : ''}`,
+        dataset: { action: 'channel-mode', mode: 'target' },
+        text: 'Target untung',
+      }),
+      el('button', {
+        type: 'button',
+        class: `chip${isMarket ? ' selected' : ''}`,
+        dataset: { action: 'channel-mode', mode: 'market' },
+        text: 'Cek harga pasar',
+      }),
+    ]),
+    isMarket
+      ? el('label', { class: 'field' }, [
+          el('span', { text: 'Harga jual pasar / kompetitor (Rp)' }),
+          el('input', {
+            type: 'number',
+            step: '500',
+            min: '0',
+            value: p.marketPrice || '',
+            placeholder: 'Contoh: 15000',
+            dataset: { field: 'marketPrice' },
+          }),
+        ])
+      : null,
+    el('p', {
+      class: 'section-desc',
+      text: isMarket
+        ? 'Angka di kanan menunjukkan uang bersih diterima setelah potongan. Ketuk kanal untuk ubah tarif.'
+        : 'Ketuk kanal untuk mengubah komisi dan biaya tetap sesuai tarif tokomu.',
+    }),
+    el('div', { id: 'channels-list-host' }, channelListChildren()),
+  ].filter(Boolean);
 }
 
 function kanalChildren() {
@@ -462,10 +779,12 @@ function produkChildren() {
     el('div', { style: 'height:14px' }),
     ...state.products.map((p) => {
       const cached = state.hppCache.get(p.id);
+      const hasWarning = Boolean(cached?.channels?.some((c) => c.warning));
       return el('div', { class: 'product-item' }, [
         el('div', { class: 'name' }, [
           el('span', { text: p.name || 'Tanpa nama' }),
-          p.id === state.selectedId ? el('span', { class: 'category-chip', style: 'margin-left:8px', text: 'Aktif' }) : null,
+          p.id === state.selectedId ? el('span', { class: 'category-chip', text: 'Aktif' }) : null,
+          hasWarning ? el('span', { class: 'badge-danger', text: 'Margin tipis' }) : null,
         ]),
         el('div', { class: 'meta' }, [
           el('span', { text: `${p.category} · ${p.outputQuantity} ${p.outputUnit} / batch` }),
@@ -490,13 +809,67 @@ function produkChildren() {
   ];
 }
 
+function bahanChildren() {
+  return [
+    el('h1', { class: 'page-title', text: 'Master Bahan' }),
+    el('div', {
+      class: 'page-sub',
+      text: `${state.materials.length} bahan tersimpan. Ubah harga sekali, semua produk tertaut otomatis terhitung ulang.`,
+    }),
+    el('button', {
+      type: 'button',
+      class: 'pill pill-primary',
+      dataset: { action: 'new-material' },
+      text: '+ Tambah bahan',
+    }),
+    el('div', { style: 'height:14px' }),
+    ...(state.materials.length
+      ? state.materials.map((m) => {
+          const usedCount = state.products.filter((p) => p.costLines.some((l) => l.materialId === m.id)).length;
+          return el('div', { class: 'product-item' }, [
+            el('div', { class: 'name' }, [
+              el('span', { text: m.name }),
+              el('span', { class: 'category-chip', text: m.group }),
+            ]),
+            el('div', { class: 'meta' }, [
+              el('span', { text: `Dipakai ${usedCount} produk` }),
+              el('span', { class: 'hpp', text: `${rupiah(m.unitPrice)} / ${m.priceUnit}` }),
+            ]),
+            el('div', { class: 'chip-row', style: 'margin-top:12px' }, [
+              el('button', {
+                type: 'button',
+                class: 'pill pill-ghost pill-sm',
+                dataset: { action: 'edit-material', id: m.id },
+                text: 'Ubah harga',
+              }),
+              el('button', {
+                type: 'button',
+                class: 'pill pill-danger pill-sm',
+                dataset: { action: 'delete-material', id: m.id },
+                text: 'Hapus',
+              }),
+            ]),
+          ]);
+        })
+      : [
+          el('div', { class: 'card' }, [
+            el('p', {
+              class: 'section-desc',
+              style: 'margin:0',
+              text: 'Belum ada bahan di Master. Tambahkan bahan di sini atau tekan "Simpan ke Master" pada baris biaya produk.',
+            }),
+          ]),
+        ]),
+  ];
+}
+
 function dataChildren() {
   return [
     el('h1', { class: 'page-title', text: 'Data & cadangan' }),
     el('div', { class: 'page-sub', text: 'Semua data tetap di komputermu. Tanpa akun, tanpa internet.' }),
     el('div', { class: 'card' }, [
       el('div', { class: 'section-head' }, [el('h2', { text: 'Backup JSON' })]),
-      el('p', { class: 'section-desc', text: 'Ekspor semua produk untuk disimpan di Documents/Valua, lalu impor kembali bila perlu.' }),
+      el('p', { class: 'section-desc', text: 'Ekspor semua produk & master bahan ke Documents/Valua, lalu impor kembali bila perlu (mendukung v1 & v2).' }),
       el('div', { class: 'chip-row' }, [
         el('button', { type: 'button', class: 'pill pill-primary', style: 'width:auto', dataset: { action: 'export' }, text: 'Ekspor backup' }),
         el('button', { type: 'button', class: 'pill pill-ghost', dataset: { action: 'import' }, text: 'Impor backup' }),
@@ -504,8 +877,8 @@ function dataChildren() {
     ]),
     el('div', { class: 'card' }, [
       el('div', { class: 'section-head' }, [el('h2', { text: 'Tentang Valua' })]),
-      el('p', { class: 'section-desc', text: 'Valua 1.0.0 · Gratis untuk UMKM' }),
-      el('p', { class: 'tiny', text: 'Hitung HPP per unit, konversi satuan, dan bandingkan harga per kanal penjualan secara offline.' }),
+      el('p', { class: 'section-desc', text: 'Valua 1.1.0-beta · Gratis untuk UMKM' }),
+      el('p', { class: 'tiny', text: 'Hitung HPP per unit, bank harga bahan, cek harga pasar, dan bandingkan kanal penjualan secara offline.' }),
     ]),
   ];
 }
@@ -519,9 +892,14 @@ function parsePaste(raw) {
   if (text.length < 10 || text.length > 2000) {
     return { lines: [], error: 'Tempel 10–2.000 karakter catatan belanja.' };
   }
+  const splitLines = text.split(/[\r\n]+/);
+  if (splitLines.length > MAX_PASTE_LINES) {
+    return { lines: [], error: `Catatan terlalu panjang (maksimal ${MAX_PASTE_LINES} baris).` };
+  }
   const lines = [];
-  for (const line of text.split(/[\r\n]+/).map((s) => s.trim())) {
-    if (!line) continue;
+  for (const rawLine of splitLines) {
+    const line = rawLine.trim();
+    if (!line || line.length > MAX_PASTE_LINE_LEN) continue;
     const lower = line.toLowerCase();
     if (['belanja', 'catatan belanja'].includes(lower) || /^(total|struk|tanggal)\b/.test(lower)) continue;
     const priceMatch = line.match(/(?:@|rp\s*)?([\d.]+)(?:\s*\/\s*([a-zA-Z]+))?\s*$/i);
@@ -591,7 +969,10 @@ function renderPasteResult(host) {
 
 function showPasteSheet() {
   const dialog = el('dialog', { style: 'max-width:520px;width:92%' });
-  const textarea = el('textarea', { placeholder: 'Kopi bubuk 250 g @96000/kg\nGula pasir 500 g @14000/kg\nCup 10 pcs @1200/pcs' });
+  const textarea = el('textarea', {
+    maxlength: '2000',
+    placeholder: 'Kopi bubuk 250 g @96000/kg\nGula pasir 500 g @14000/kg\nCup 10 pcs @1200/pcs',
+  });
   const result = el('div');
   state.pasteDraft = null;
   state.pasteError = null;
@@ -639,6 +1020,131 @@ async function showCalculatingAndChannels() {
   render();
 }
 
+function openMaterialDialog(existing = null) {
+  const dialog = el('dialog', { style: 'max-width:440px;width:92%' });
+  const nameInput = el('input', {
+    type: 'text',
+    maxlength: String(MAX_TEXT_LEN),
+    value: existing ? existing.name : '',
+    placeholder: 'Contoh: Gula pasir',
+  });
+  const groupSelect = el('select', { value: existing?.group || 'bahan' }, GROUPS.map((g) =>
+    el('option', { value: g.id, selected: (existing?.group || 'bahan') === g.id, text: g.title })));
+  const priceInput = el('input', {
+    type: 'number',
+    step: 'any',
+    min: '0',
+    value: existing ? existing.unitPrice : '',
+    placeholder: 'Contoh: 16000',
+  });
+  const unitSelectEl = el('select', { value: existing?.priceUnit || 'kg' }, UNITS.map((u) =>
+    el('option', { value: u, selected: (existing?.priceUnit || 'kg') === u, text: u })));
+
+  dialog.append(
+    el('h2', { text: existing ? 'Ubah Master Bahan' : 'Tambah Master Bahan' }),
+    el('label', { class: 'field' }, [el('span', { text: 'Nama bahan' }), nameInput]),
+    el('label', { class: 'field' }, [el('span', { text: 'Kelompok' }), groupSelect]),
+    el('div', { class: 'grid-2' }, [
+      el('label', { class: 'field' }, [el('span', { text: 'Harga satuan (Rp)' }), priceInput]),
+      el('label', { class: 'field' }, [el('span', { text: 'per satuan' }), unitSelectEl]),
+    ]),
+    el('div', { class: 'chip-row', style: 'justify-content:flex-end;margin-top:12px' }, [
+      el('button', { type: 'button', class: 'pill pill-ghost pill-sm', onclick: () => dialog.close(), text: 'Batal' }),
+      el('button', {
+        type: 'button',
+        class: 'pill pill-primary',
+        style: 'width:auto',
+        onclick: async () => {
+          const name = nameInput.value.trim().slice(0, MAX_TEXT_LEN);
+          const unitPrice = Number(priceInput.value);
+          if (!name || !Number.isFinite(unitPrice) || unitPrice < 0) {
+            toast('Isi nama bahan dan harga satuan yang valid.', true);
+            return;
+          }
+          if (existing) {
+            existing.name = name;
+            existing.group = groupSelect.value;
+            existing.unitPrice = unitPrice;
+            existing.priceUnit = unitSelectEl.value;
+            existing.updatedAt = Date.now();
+            const { affected, warned } = await applyMaterialCascade(existing);
+            render();
+            dialog.close();
+            toast(
+              affected > 0
+                ? `Harga bahan diperbarui · ${affected} produk terhitung ulang${warned > 0 ? ` (${warned} margin tipis)` : ''}.`
+                : 'Master bahan diperbarui.',
+            );
+          } else {
+            if (state.materials.length >= MAX_MATERIALS) {
+              toast(`Maksimal ${MAX_MATERIALS} master bahan.`, true);
+              return;
+            }
+            state.materials.push({
+              id: `mat-${uid()}`,
+              name,
+              group: groupSelect.value,
+              unitPrice,
+              priceUnit: unitSelectEl.value,
+              updatedAt: Date.now(),
+            });
+            await persistMaterials();
+            render();
+            dialog.close();
+            toast('Master bahan ditambahkan.');
+          }
+        },
+        text: 'Simpan',
+      }),
+    ]),
+  );
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function openPickMaterialDialog(lineIndex) {
+  const p = currentProduct();
+  if (!p || !p.costLines[lineIndex]) return;
+  const dialog = el('dialog', { style: 'max-width:440px;width:92%' });
+  dialog.append(
+    el('h2', { text: 'Ambil dari Master Bahan' }),
+    el('div', { class: 'draft-list' }, state.materials.map((m) =>
+      el('button', {
+        type: 'button',
+        class: 'product-item',
+        style: 'margin:0',
+        onclick: async () => {
+          const line = p.costLines[lineIndex];
+          line.name = m.name;
+          line.group = m.group;
+          line.unitPrice = m.unitPrice;
+          line.priceUnit = m.priceUnit;
+          line.materialId = m.id;
+          p.updatedAt = Date.now();
+          await persist();
+          await recompute(p.id);
+          render();
+          dialog.close();
+          toast(`Tertaut ke Master: ${m.name}.`);
+        },
+      }, [
+        el('div', { class: 'name', text: m.name }),
+        el('div', { class: 'meta' }, [
+          el('span', { text: m.group }),
+          el('span', { class: 'hpp', text: `${rupiah(m.unitPrice)} / ${m.priceUnit}` }),
+        ]),
+      ]),
+    )),
+    el('div', { style: 'margin-top:12px;display:flex;justify-content:flex-end' }, [
+      el('button', { type: 'button', class: 'pill pill-ghost pill-sm', onclick: () => dialog.close(), text: 'Tutup' }),
+    ]),
+  );
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function openChannelDialog(ch) {
   const dialog = el('dialog', { style: 'max-width:420px;width:92%' });
   const rate = el('input', { type: 'number', step: '0.1', min: '0', max: '99', value: Math.round(ch.commissionRate * 1000) / 10 });
@@ -659,7 +1165,7 @@ function openChannelDialog(ch) {
             target.fixedFee = Math.max(0, Number(fee.value) || 0);
             p.updatedAt = Date.now();
             await persist();
-            await recompute();
+            await recompute(p.id);
             refreshFragments();
           }
           dialog.close();
@@ -675,19 +1181,31 @@ function openChannelDialog(ch) {
 
 function copySummary() {
   const p = currentProduct();
-  const r = state.result;
+  const isMarket = state.channelMode === 'market';
+  const r = isMarket ? state.marketResult : state.result;
   if (!r) return;
-  const lines = [
-    `Valua · ${p.name}`,
-    `HPP per ${p.outputUnit}: ${rupiahDesimal(r.hppPerUnit)}`,
-    `Total batch: ${rupiah(r.totals.batch)}`,
-    `Target bersih: ${rupiah(p.targetNet)}`,
-    'Harga jual per kanal:',
-    ...r.channels.map((ch) => {
-      const label = p.channels.find((c) => c.id === ch.id)?.label || ch.id;
-      return `• ${label}: ${rupiah(ch.price)} (bersih ${rupiah(ch.netReceived)}${ch.warning ? ' · PERINGATAN MARGIN' : ''})`;
-    }),
-  ];
+  const lines = isMarket
+    ? [
+        `Valua · ${p.name} (Cek Harga Pasar)`,
+        `HPP per ${p.outputUnit}: ${rupiahDesimal(r.hppPerUnit)}`,
+        `Harga jual pasar: ${rupiah(r.sellingPrice)}`,
+        'Hasil bersih & margin per kanal:',
+        ...r.channels.map((ch) => {
+          const label = p.channels.find((c) => c.id === ch.id)?.label || ch.id;
+          return `• ${label}: bersih ${rupiah(ch.netReceived)} · untung ${rupiah(ch.profit)} (${ch.marginPercent.toFixed(1).replace('.', ',')}%${ch.warning ? ' · PERINGATAN MARGIN' : ''})`;
+        }),
+      ]
+    : [
+        `Valua · ${p.name}`,
+        `HPP per ${p.outputUnit}: ${rupiahDesimal(r.hppPerUnit)}`,
+        `Total batch: ${rupiah(r.totals.batch)}`,
+        `Target bersih: ${rupiah(p.targetNet)}`,
+        'Harga jual per kanal:',
+        ...r.channels.map((ch) => {
+          const label = p.channels.find((c) => c.id === ch.id)?.label || ch.id;
+          return `• ${label}: ${rupiah(ch.price)} (bersih ${rupiah(ch.netReceived)}${ch.warning ? ' · PERINGATAN MARGIN' : ''})`;
+        }),
+      ];
   navigator.clipboard.writeText(lines.join('\n'))
     .then(() => toast('Ringkasan disalin.'))
     .catch(() => toast('Gagal menyalin ke clipboard.', true));
@@ -708,8 +1226,10 @@ document.getElementById('view').addEventListener('input', async (event) => {
   if (ds.line !== undefined) {
     const index = Number(ds.line);
     const prop = ds.prop;
-    p.costLines[index][prop] = prop === 'name' || prop === 'unit' || prop === 'priceUnit'
-      ? target.value : Number(target.value) || 0;
+    p.costLines[index][prop] = prop === 'name'
+      ? target.value.slice(0, MAX_TEXT_LEN)
+      : prop === 'unit' || prop === 'priceUnit'
+        ? target.value : Number(target.value) || 0;
     const sub = document.getElementById(`subtotal-${index}`);
     if (sub) sub.textContent = `± ${rupiah(p.costLines[index].quantity * p.costLines[index].unitPrice)}`;
     if (prop === 'unit') {
@@ -719,20 +1239,22 @@ document.getElementById('view').addEventListener('input', async (event) => {
     }
   } else if (ds.field) {
     const field = ds.field;
-    p[field] = ['name', 'category', 'outputUnit'].includes(field)
-      ? target.value
-      : field === 'ppnOnCommission' ? target.checked : Number(target.value) || 0;
+    p[field] = field === 'name'
+      ? target.value.slice(0, MAX_TEXT_LEN)
+      : ['category', 'outputUnit'].includes(field)
+        ? target.value
+        : field === 'ppnOnCommission' ? target.checked : Number(target.value) || 0;
     if (field === 'outputUnit') {
-      const stepper = document.querySelector('#view .card .stepper');
+      const stepper = document.getElementById('output-stepper');
       if (stepper) stepper.replaceWith(stepperNode(p.outputQuantity,
-        outputStep(p.outputUnit), { field: 'outputQuantity' }, 'Jumlah output'));
+        outputStep(p.outputUnit), { field: 'outputQuantity' }, 'Jumlah output', 'output-stepper'));
     }
   } else {
     return;
   }
   p.updatedAt = Date.now();
   await persist();
-  await recompute();
+  await recompute(p.id);
   refreshFragments();
 });
 
@@ -753,44 +1275,108 @@ document.body.addEventListener('click', async (event) => {
     await showCalculatingAndChannels();
     return;
   }
+  if (action === 'channel-mode') {
+    state.channelMode = btn.dataset.mode === 'market' ? 'market' : 'target';
+    if (state.channelMode === 'market' && p && !(Number(p.marketPrice) > 0)) {
+      p.marketPrice = Number(p.targetNet) > 0 ? Number(p.targetNet) : 0;
+    }
+    await recompute(p?.id || null);
+    render();
+    return;
+  }
   if (action === 'paste-sheet') { showPasteSheet(); return; }
   if (action === 'copy-summary') { copySummary(); return; }
   if (action === 'export') { await exportBackup(); return; }
   if (action === 'import') { document.getElementById('import-file').click(); return; }
+  if (action === 'new-material') { openMaterialDialog(null); return; }
+  if (action === 'edit-material') {
+    const m = state.materials.find((x) => x.id === btn.dataset.id);
+    if (m) openMaterialDialog(m);
+    return;
+  }
+  if (action === 'delete-material') {
+    const m = state.materials.find((x) => x.id === btn.dataset.id);
+    if (!m || !confirm(`Hapus "${m.name}" dari Master Bahan? Produk tertaut tetap menyimpan harga terakhir.`)) return;
+    const unlinked = await unlinkMaterialFromProducts(m.id);
+    render();
+    toast(unlinked > 0 ? `Master bahan dihapus (${unlinked} baris dilepas tautannya).` : 'Master bahan dihapus.');
+    return;
+  }
   if (action === 'new-product' || (!p && action === 'select-product')) { await addProduct(); return; }
   if (action === 'select-product') {
     state.selectedId = btn.dataset.id;
     state.tab = 'hitung';
-    await recompute();
+    await recompute(state.selectedId);
     render();
     return;
   }
   if (!p) return;
 
   if (action === 'add-line') {
+    if (p.costLines.length >= MAX_COST_LINES) {
+      toast(`Maksimal ${MAX_COST_LINES} baris biaya per produk.`, true);
+      return;
+    }
     const group = btn.dataset.group;
     const unit = group === 'overhead' ? 'batch' : 'pcs';
     p.costLines.push({ group, name: 'Item baru', quantity: 1, unit, unitPrice: 0, priceUnit: unit });
     p.updatedAt = Date.now();
     await persist();
-    await recompute();
+    await recompute(p.id);
     render();
   } else if (action === 'remove-line') {
     p.costLines.splice(Number(btn.dataset.index), 1);
     p.updatedAt = Date.now();
     await persist();
-    await recompute();
+    await recompute(p.id);
     render();
+  } else if (action === 'save-line-master') {
+    const line = p.costLines[Number(btn.dataset.index)];
+    if (!line) return;
+    if (state.materials.length >= MAX_MATERIALS) {
+      toast(`Maksimal ${MAX_MATERIALS} master bahan.`, true);
+      return;
+    }
+    const mat = {
+      id: `mat-${uid()}`,
+      name: (line.name || 'Bahan').slice(0, MAX_TEXT_LEN),
+      group: line.group,
+      unitPrice: Number(line.unitPrice) || 0,
+      priceUnit: line.priceUnit,
+      updatedAt: Date.now(),
+    };
+    state.materials.push(mat);
+    line.materialId = mat.id;
+    p.updatedAt = Date.now();
+    await persistMaterials();
+    await persist();
+    render();
+    toast(`"${mat.name}" disimpan ke Master Bahan.`);
+  } else if (action === 'pick-line-master') {
+    openPickMaterialDialog(Number(btn.dataset.index));
+  } else if (action === 'unlink-line') {
+    const line = p.costLines[Number(btn.dataset.index)];
+    if (!line) return;
+    delete line.materialId;
+    p.updatedAt = Date.now();
+    await persist();
+    render();
+    toast('Tautan Master Bahan dilepas.');
   } else if (action === 'rounding') {
     p.roundingStep = Number(btn.dataset.step);
     p.updatedAt = Date.now();
     await persist();
-    await recompute();
+    await recompute(p.id);
     render();
   } else if (action === 'apply-paste') {
-    for (const d of state.pasteDraft || []) {
+    const drafts = state.pasteDraft || [];
+    if (p.costLines.length + drafts.length > MAX_COST_LINES) {
+      toast(`Maksimal ${MAX_COST_LINES} baris biaya per produk.`, true);
+      return;
+    }
+    for (const d of drafts) {
       p.costLines.push({
-        group: d.group, name: d.name, quantity: d.quantity,
+        group: d.group, name: d.name.slice(0, MAX_TEXT_LEN), quantity: d.quantity,
         unit: d.unit, unitPrice: d.unitPrice, priceUnit: d.priceUnit,
       });
     }
@@ -798,7 +1384,7 @@ document.body.addEventListener('click', async (event) => {
     state.pasteError = null;
     p.updatedAt = Date.now();
     await persist();
-    await recompute();
+    await recompute(p.id);
     render();
     btn.closest('dialog')?.close();
     toast(`${p.costLines.length} baris biaya kini ada. Periksa baris perlu_cek.`);
@@ -806,13 +1392,17 @@ document.body.addEventListener('click', async (event) => {
     const ch = p.channels.find((c) => c.id === btn.dataset.id);
     if (ch) openChannelDialog(ch);
   } else if (action === 'duplicate') {
+    if (state.products.length >= MAX_PRODUCTS) {
+      toast(`Maksimal ${MAX_PRODUCTS} produk tersimpan.`, true);
+      return;
+    }
     const src = state.products.find((x) => x.id === btn.dataset.id) || p;
-    const copy = { ...clone(src), id: uid(), name: `${src.name} (salinan)`, updatedAt: Date.now() };
+    const copy = { ...clone(src), id: uid(), name: `${src.name} (salinan)`.slice(0, MAX_TEXT_LEN), updatedAt: Date.now() };
     state.products.push(copy);
     state.selectedId = copy.id;
     state.tab = 'hitung';
     await persist();
-    await recompute();
+    await recompute(copy.id);
     render();
     toast('Produk diduplikat.');
   } else if (action === 'delete') {
@@ -821,25 +1411,34 @@ document.body.addEventListener('click', async (event) => {
     state.products = state.products.filter((x) => x.id !== src.id);
     state.selectedId = state.products[0]?.id || null;
     await persist();
-    await recompute();
+    await recompute(state.selectedId);
     render();
     toast('Produk dihapus.');
   }
 });
 
 async function addProduct() {
+  if (state.products.length >= MAX_PRODUCTS) {
+    toast(`Maksimal ${MAX_PRODUCTS} produk tersimpan.`, true);
+    return;
+  }
   const p = emptyProduct();
   state.products.push(p);
   state.selectedId = p.id;
   state.tab = 'hitung';
   await persist();
-  await recompute();
+  await recompute(p.id);
   render();
 }
 
 async function exportBackup() {
   try {
-    const backup = { schemaVersion: '1.0.0', exportedAt: Date.now(), products: state.products };
+    const backup = {
+      schemaVersion: '2.0.0',
+      exportedAt: Date.now(),
+      products: state.products,
+      materials: state.materials,
+    };
     const path = await invoke('export_backup', { contents: JSON.stringify(backup) });
     state.lastBackupPath = path;
     toast('Backup tersimpan di Documents/Valua.');
@@ -855,22 +1454,67 @@ document.getElementById('import-file').addEventListener('change', async (event) 
   const file = event.target.files?.[0];
   if (!file) return;
   try {
-    const decoded = JSON.parse(await file.text());
-    if (decoded.schemaVersion !== '1.0.0' || !Array.isArray(decoded.products)) {
+    if (typeof file.size === 'number' && file.size > MAX_BACKUP_BYTES) {
+      throw new Error('Ukuran file backup melebihi batas 2 MB.');
+    }
+    const rawText = await file.text();
+    if (rawText.length > MAX_BACKUP_BYTES) {
+      throw new Error('Ukuran file backup melebihi batas 2 MB.');
+    }
+    const decoded = JSON.parse(rawText);
+    const validVersion = decoded && (decoded.schemaVersion === '1.0.0' || decoded.schemaVersion === '2.0.0');
+    if (!validVersion || !Array.isArray(decoded.products)) {
       throw new Error('Format backup tidak dikenal.');
     }
-    let added = 0;
-    for (const item of decoded.products) {
-      if (!item || typeof item.id !== 'string' || !Array.isArray(item.costLines)) continue;
-      const index = state.products.findIndex((p) => p.id === item.id);
-      if (index >= 0) state.products[index] = item;
-      else { state.products.push(item); added++; }
+    if (decoded.products.length > MAX_PRODUCTS) {
+      throw new Error(`Jumlah produk backup melebihi batas ${MAX_PRODUCTS} item.`);
     }
+    const validItems = [];
+    for (const rawItem of decoded.products) {
+      const clean = sanitizeProduct(rawItem);
+      if (!clean) {
+        throw new Error('File backup memiliki data produk yang rusak atau melebihi batas.');
+      }
+      validItems.push(clean);
+    }
+    const validMaterials = [];
+    if (decoded.materials !== undefined) {
+      if (!Array.isArray(decoded.materials) || decoded.materials.length > MAX_MATERIALS) {
+        throw new Error(`Daftar master bahan backup tidak valid atau melebihi ${MAX_MATERIALS} item.`);
+      }
+      for (const rawMat of decoded.materials) {
+        const cleanMat = sanitizeMaterial(rawMat);
+        if (!cleanMat) throw new Error('File backup memiliki data master bahan yang rusak.');
+        validMaterials.push(cleanMat);
+      }
+    }
+    const nextProducts = state.products.slice();
+    let added = 0;
+    for (const item of validItems) {
+      const index = nextProducts.findIndex((p) => p.id === item.id);
+      if (index >= 0) nextProducts[index] = item;
+      else { nextProducts.push(item); added++; }
+    }
+    if (nextProducts.length > MAX_PRODUCTS) {
+      throw new Error(`Total produk melebihi batas ${MAX_PRODUCTS} item.`);
+    }
+    const nextMaterials = state.materials.slice();
+    for (const mat of validMaterials) {
+      const idx = nextMaterials.findIndex((m) => m.id === mat.id);
+      if (idx >= 0) nextMaterials[idx] = mat;
+      else nextMaterials.push(mat);
+    }
+    if (nextMaterials.length > MAX_MATERIALS) {
+      throw new Error(`Total master bahan melebihi batas ${MAX_MATERIALS} item.`);
+    }
+    state.products = nextProducts;
+    state.materials = nextMaterials;
     if (!state.selectedId) state.selectedId = state.products[0]?.id || null;
+    await persistMaterials();
     await persist();
     await recompute();
     render();
-    toast(`Impor selesai: ${decoded.products.length} produk (${added} baru).`);
+    toast(`Impor selesai: ${validItems.length} produk (${added} baru)${validMaterials.length ? ` & ${validMaterials.length} bahan` : ''}.`);
   } catch (e) {
     toast(String(e.message || e), true);
   } finally {
@@ -879,19 +1523,34 @@ document.getElementById('import-file').addEventListener('change', async (event) 
 });
 
 async function init() {
+  let hasStoredData = false;
   try {
     const raw = await invoke('read_store');
     const parsed = JSON.parse(raw);
-    state.products = Array.isArray(parsed) ? parsed : [];
+    if (Array.isArray(parsed)) {
+      hasStoredData = raw.trim() !== '[]';
+      state.products = parsed.slice(0, MAX_PRODUCTS).map(sanitizeProduct).filter(Boolean);
+    } else {
+      state.products = [];
+    }
   } catch (e) {
     toast(`Gagal memuat data: ${e}`, true);
     state.products = [];
   }
-  if (!state.products.length) {
+  try {
+    const rawMat = await invoke('read_materials');
+    const parsedMat = rawMat ? JSON.parse(rawMat) : [];
+    state.materials = Array.isArray(parsedMat)
+      ? parsedMat.slice(0, MAX_MATERIALS).map(sanitizeMaterial).filter(Boolean)
+      : [];
+  } catch {
+    state.materials = [];
+  }
+  if (!state.products.length && !hasStoredData) {
     state.products = [sampleKopiSusu(), sampleTotebag()];
     await persist();
   }
-  state.selectedId = state.products[0].id;
+  state.selectedId = state.products[0]?.id || null;
   await recompute();
   render();
 }
