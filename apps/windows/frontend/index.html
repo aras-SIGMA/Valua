@@ -8,26 +8,33 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="brand">
-        <img class="brand-mark" src="./logo-mark.svg" alt="" width="30" height="30" />
-        <span>Valua</span>
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <div class="brand">
+            <img class="brand-mark" src="./logo-mark.svg" alt="" width="28" height="28" />
+            <span>Valua</span>
+          </div>
+          <span class="version">v1.1.0-beta</span>
+          <span class="topbar-product" id="topbar-product"></span>
+        </div>
+
+        <nav class="tabbar" aria-label="Navigasi utama">
+          <button type="button" class="tab active" data-tab="hitung"><span class="glyph" aria-hidden="true">−+</span><span>Hitung</span></button>
+          <button type="button" class="tab" data-tab="kanal"><span class="glyph" aria-hidden="true">◇</span><span>Kanal</span></button>
+          <button type="button" class="tab" data-tab="produk"><span class="glyph" aria-hidden="true">▤</span><span>Produk</span></button>
+          <button type="button" class="tab" data-tab="bahan"><span class="glyph" aria-hidden="true">◎</span><span>Bahan</span></button>
+          <button type="button" class="tab" data-tab="data"><span class="glyph" aria-hidden="true">⇅</span><span>Data</span></button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Ganti tema gelap atau terang"></button>
+          <button class="pill pill-primary pill-sm" id="new-product">+ Produk baru</button>
+        </div>
       </div>
-      <span class="version">v1.1.0-beta · Offline</span>
-      <span class="topbar-product" id="topbar-product"></span>
-      <span class="topbar-spacer"></span>
-      <button class="pill pill-ghost pill-sm" id="new-product">+ Produk baru</button>
       <input type="file" id="import-file" accept=".json,application/json" class="hidden" />
     </header>
 
     <div class="app-shell">
-      <nav class="tabbar" aria-label="Navigasi utama">
-        <button type="button" class="tab active" data-tab="hitung"><span class="glyph" aria-hidden="true">−+</span><span>Hitung</span></button>
-        <button type="button" class="tab" data-tab="kanal"><span class="glyph" aria-hidden="true">◇</span><span>Kanal</span></button>
-        <button type="button" class="tab" data-tab="produk"><span class="glyph" aria-hidden="true">▤</span><span>Produk</span></button>
-        <button type="button" class="tab" data-tab="bahan"><span class="glyph" aria-hidden="true">◎</span><span>Bahan</span></button>
-        <button type="button" class="tab" data-tab="data"><span class="glyph" aria-hidden="true">⇅</span><span>Data</span></button>
-      </nav>
-
       <main id="view"></main>
     </div>
 

@@ -171,6 +171,7 @@ function createHarness({ store = '[]' } = {}) {
   };
   const topbarProduct = byId('span', 'topbar-product');
   const view = byId('main', 'view');
+  const themeToggle = byId('button', 'theme-toggle');
   const newProduct = byId('button', 'new-product');
   const importFile = byId('input', 'import-file');
   const toast = byId('div', 'toast');
@@ -242,7 +243,9 @@ function createHarness({ store = '[]' } = {}) {
     return null;
   };
 
+  const documentElement = new FakeNode('html');
   const document = {
+    documentElement,
     createElement: (tag) => new FakeNode(tag),
     createTextNode: (text) => new FakeNode('#text', text),
     getElementById: (id) => root.children.find((n) => n.id === id)
@@ -267,7 +270,7 @@ function createHarness({ store = '[]' } = {}) {
     confirm: () => true,
   });
   vm.runInContext(SOURCE, context, { filename: 'app.js' });
-  return { root, document, writes, materialWrites, invoke, topbarProduct, view, toast, importFile, newProduct };
+  return { root, document, documentElement, themeToggle, writes, materialWrites, invoke, topbarProduct, view, toast, importFile, newProduct };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 20));
@@ -489,4 +492,16 @@ test('Master Bahan: simpan, update harga cascade hitung ulang, dan auto-unlink s
   const savedProducts = JSON.parse(h.writes.at(-1));
   assert.equal(savedProducts[0].costLines[0].unitPrice, 240000);
   assert.equal(savedProducts[0].costLines[0].materialId, undefined);
+});
+
+test('toggle tema mengubah mode antara terang dan gelap', async () => {
+  const h = createHarness();
+  await settle();
+  assert.equal(h.documentElement.dataset.theme, 'light');
+  h.themeToggle.click();
+  assert.equal(h.documentElement.dataset.theme, 'dark');
+  assert.match(h.themeToggle.textContent, /Terang/);
+  h.themeToggle.click();
+  assert.equal(h.documentElement.dataset.theme, 'light');
+  assert.match(h.themeToggle.textContent, /Gelap/);
 });
