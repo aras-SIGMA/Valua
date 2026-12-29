@@ -31,8 +31,8 @@ interface Manifest {
 }
 
 const INITIAL_MANIFEST: Manifest = {
-  version: '1.0.0',
-  releaseDate: '2026-12-26',
+  version: '1.1.0-beta',
+  releaseDate: '2026-12-29',
   notice: 'Memuat status rilis terbaru…',
   platforms: [],
 }
@@ -305,16 +305,16 @@ function Features() {
         <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
           {[
             {
-              title: 'Peringatan margin tipis',
-              body: 'Bila sisa uang bersih di bawah HPP ditambah 15%, aplikasi memberi tanda merah agar kamu tidak menjual rugi diam-diam.',
+              title: 'Bank Harga Bahan (Master Bahan)',
+              body: 'Simpan harga bahan sekali di tab Bahan. Saat harga pasar naik, semua produk tertaut otomatis terhitung ulang dan menandai produk dengan margin tipis.',
             },
             {
-              title: 'AI Smart Paste (opsional)',
-              body: 'Tempel catatan belanja bebas untuk membuat draf tabel biaya. Item ambigu ditandai kuning perlu_cek dan wajib kamu periksa. Butuh internet.',
+              title: 'Cek Harga Pasar (Kalkulator Balik)',
+              body: 'Masukkan harga jual pasar atau kompetitor di tab Kanal untuk melihat sisa uang bersih dan margin riil (%) setelah dipotong komisi & PPN 11%.',
             },
             {
-              title: 'Penyimpanan lokal & backup',
-              body: 'Simpan produk, duplikat untuk menu serupa, salin ringkasan ke WhatsApp, dan ekspor/impor JSON tanpa akun.',
+              title: 'Penyimpanan lokal & backup v2',
+              body: 'Simpan produk dan Master Bahan secara offline, duplikat menu, salin ringkasan ke WhatsApp, serta ekspor/impor JSON tanpa akun.',
             },
           ].map((item) => (
             <div key={item.title} className="card p-7">
@@ -908,19 +908,51 @@ function Footer() {
   )
 }
 
+function isValidPlatformEntry(entry: unknown): entry is ManifestPlatform {
+  if (!entry || typeof entry !== 'object') return false
+  const p = entry as Record<string, unknown>
+  return (
+    (p.platform === 'android' || p.platform === 'windows') &&
+    typeof p.version === 'string' &&
+    typeof p.fileName === 'string' &&
+    /^[A-Za-z0-9._-]+$/.test(p.fileName) &&
+    typeof p.sizeBytes === 'number' &&
+    Number.isFinite(p.sizeBytes) &&
+    p.sizeBytes >= 0 &&
+    typeof p.sha256 === 'string' &&
+    typeof p.available === 'boolean' &&
+    typeof p.minRequirement === 'string'
+  )
+}
+
 export default function App() {
   const [manifest, setManifest] = useState<Manifest>(INITIAL_MANIFEST)
 
   useEffect(() => {
-    let active = true
-    fetch('/downloads/manifest.json')
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => controller.abort(), 5000)
+
+    fetch('/downloads/manifest.json', { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error('manifest unavailable'))))
       .then((data: Manifest) => {
-        if (active && Array.isArray(data.platforms)) setManifest(data)
+        if (
+          !controller.signal.aborted &&
+          data &&
+          typeof data.version === 'string' &&
+          typeof data.notice === 'string' &&
+          Array.isArray(data.platforms) &&
+          data.platforms.length <= 10 &&
+          data.platforms.every(isValidPlatformEntry)
+        ) {
+          setManifest(data)
+        }
       })
       .catch(() => {})
+      .finally(() => window.clearTimeout(timeoutId))
+
     return () => {
-      active = false
+      window.clearTimeout(timeoutId)
+      controller.abort()
     }
   }, [])
 

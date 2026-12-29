@@ -59,12 +59,12 @@ export const STEPS: Step[] = [
     description: 'Tulis berapa porsi, unit, atau paket yang dihasilkan dari satu kali produksi. HPP per unit langsung berubah saat angka diubah.',
   },
   {
-    title: 'Bandingkan harga per kanal',
-    description: 'Atur target uang bersih diterima, komisi, biaya tetap, dan PPN 11% atas komisi. Aplikasi menghitung harga untuk Jual Langsung hingga marketplace dan memberi peringatan merah bila margin tipis.',
+    title: 'Bandingkan harga per kanal & cek harga pasar',
+    description: 'Pilih mode Target Untung untuk melihat harga rekomendasi per kanal, atau mode Cek Harga Pasar untuk menguji sisa uang bersih dan margin riil dari harga jual kompetitor.',
   },
   {
-    title: 'Simpan, duplikat & backup',
-    description: 'Simpan di perangkat, duplikat untuk menu serupa, salin ringkasan ke WhatsApp, atau ekspor JSON untuk cadangan saat pindah HP/laptop.',
+    title: 'Simpan ke Master Bahan & backup',
+    description: 'Simpan bahan yang sering dipakai ke Master Bahan agar kenaikan harga otomatis menghitung ulang seluruh produk tertaut, lalu ekspor backup JSON v2 untuk cadangan lintas perangkat.',
   },
 ]
 
@@ -119,6 +119,8 @@ export const GLOSSARY: GlossaryTerm[] = [
   { term: 'PPN atas Komisi', meaning: 'Pajak 11% yang dikenakan atas potongan komisi pada kanal tertentu; bisa diaktifkan di kolom Custom.' },
   { term: 'Uang Bersih Diterima', meaning: 'Harga jual dikurangi komisi, biaya tetap, dan PPN atas komisi. Ini yang benar-benar masuk ke kas kamu.' },
   { term: 'Target Diterima Bersih', meaning: 'Jumlah uang bersih minimal yang ingin kamu terima per unit setelah semua potongan.' },
+  { term: 'Cek Harga Pasar (Kalkulator Balik)', meaning: 'Mode simulasi balik di tab Kanal: masukkan harga jual pasar atau kompetitor, lalu Valua langsung menghitung sisa uang bersih, untung bersih, dan persentase margin per kanal.' },
+  { term: 'Master Bahan (Bank Harga)', meaning: 'Daftar bahan baku, kemasan, dan overhead terpusat di perangkatmu. Ubah harga satu bahan di sini, maka seluruh produk yang tertaut otomatis menghitung ulang HPP dan menandai margin tipis.' },
   { term: 'perlu_cek', meaning: 'Penanda kuning pada draf AI Smart Paste untuk item yang sifatnya ambigu (misalnya "1 ikat", "secukupnya", atau harga tidak tertulis) dan wajib kamu periksa sendiri.' },
 ]
 
@@ -149,7 +151,11 @@ export const FAQ: FaqItem[] = [
   },
   {
     question: 'Bagaimana cara memindahkan produk ke HP atau laptop lain?',
-    answer: 'Buka menu ekspor pada aplikasi lama untuk menyimpan file backup JSON, lalu pindahkan file itu (misalnya lewat WhatsApp atau email) dan pilih impor di aplikasi baru. Lakukan ekspor juga sebelum menghapus aplikasi atau membersihkan cache.',
+    answer: 'Buka menu ekspor pada aplikasi lama untuk menyimpan file backup JSON (v2 sudah menyertakan daftar produk dan Master Bahan), lalu pindahkan file itu dan pilih impor di aplikasi baru. Backup lama v1.0.0 tetap bisa diimpor dengan aman.',
+  },
+  {
+    question: 'Apa yang terjadi pada produk jika item di Master Bahan saya hapus?',
+    answer: 'Produkmu tetap aman. Menghapus bahan di Master Bahan otomatis melepas tautan (auto-unlink) pada produk terkait sambil tetap mempertahankan harga terakhir yang sudah tercatat.',
   },
   {
     question: 'Bagaimana cara memasang .apk di Android? Apakah aman?',
@@ -175,8 +181,19 @@ export const FAQ: FaqItem[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.0-beta',
+    date: '29 Des 2026',
+    platforms: 'Android & Windows (Beta)',
+    changes: [
+      'Baru: Mode Cek Harga Pasar (Kalkulator Balik) di tab Kanal untuk menguji uang bersih, untung, dan margin riil (%) dari harga jual pasar/kompetitor',
+      'Baru: Bank Harga Bahan (Master Bahan) dengan update harga otomatis ke seluruh produk tertaut (cascade recalculate) dan badge peringatan Margin tipis',
+      'Dukungan backup JSON v2.0.0 (produk + Master Bahan) dengan kompatibilitas penuh impor backup v1.0.0 serta auto-unlink aman saat bahan dihapus',
+      'Hardening keamanan & stabilitas: proteksi anti-crash PPN + komisi >= 100%, batas file impor 2 MB, atomic write di Windows, dan HTTP Security Headers di web',
+    ],
+  },
+  {
     version: '1.0.0',
-    date: '24 Jan 2027 (terencana)',
+    date: '27 Des 2026',
     platforms: 'Android & Windows',
     changes: [
       'Hitung HPP per unit/porsi/paket dari bahan, kemasan, dan overhead batch',
