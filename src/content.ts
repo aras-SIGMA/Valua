@@ -131,23 +131,11 @@ export const FAQ: FaqItem[] = [
   },
   {
     question: 'Apakah bisa dipakai tanpa internet?',
-    answer: 'Ya untuk hitung HPP, konversi satuan, dan simulasi harga per kanal — semuanya jalan offline. Hanya AI Smart Paste yang memerlukan internet; bila offline atau kuota habis, parser lokal tetap bisa membantu membuat draf.',
+    answer: 'Ya. Hitung HPP, konversi satuan, Master Bahan, Cek Harga Pasar, dan simulasi harga per kanal semuanya jalan 100% offline di HP atau laptopmu.',
   },
   {
     question: 'Di mana data produk saya disimpan? Apakah dikirim ke server?',
-    answer: 'Daftar produk, preset komisi, dan preferensi disimpan lokal di HP atau laptopmu. Valua tidak punya akun dan tidak menyinkronkan data ke cloud. Hanya teks catatan belanja yang kamu tempel ke AI Smart Paste yang dikirim sementara ke layanan AI saat tombol itu dipakai.',
-  },
-  {
-    question: 'Kenapa harga di GoFood, Shopee, atau TikTok Shop lebih tinggi daripada jual langsung?',
-    answer: 'Karena kanal tersebut memotong komisi persentase dan terkadang biaya tetap per transaksi. Valua menghitung harga supaya uang bersih yang kamu terima tetap sama dengan target, bukan sekadar menambah persentase sembarangan.',
-  },
-  {
-    question: 'Apakah tarif komisi di aplikasi sama persis dengan potongan toko saya?',
-    answer: 'Tidak selalu. Preset di aplikasi hanya perkiraan awal yang bisa diedit. Cek tarif terbaru di dashboard tokomu, lalu ubah persentase komisi atau biaya tetap di aplikasi agar sesuai.',
-  },
-  {
-    question: 'Apa arti tanda kuning “perlu_cek” pada hasil AI?',
-    answer: 'AI menandai baris yang kurang jelas, misalnya satuan "1 ikat", "1 pak", "secukupnya", atau harga yang tidak tertulis. Draf AI bukan hasil final — kamu wajib mengoreksi baris bertanda kuning sebelum dipakai.',
+    answer: 'Daftar produk, Master Bahan, preset komisi, dan preferensi disimpan lokal di HP atau laptopmu. Valua tidak punya akun dan tidak mengirim data ke server atau cloud.',
   },
   {
     question: 'Bagaimana cara memindahkan produk ke HP atau laptop lain?',
@@ -156,26 +144,6 @@ export const FAQ: FaqItem[] = [
   {
     question: 'Apa yang terjadi pada produk jika item di Master Bahan saya hapus?',
     answer: 'Produkmu tetap aman. Menghapus bahan di Master Bahan otomatis melepas tautan (auto-unlink) pada produk terkait sambil tetap mempertahankan harga terakhir yang sudah tercatat.',
-  },
-  {
-    question: 'Bagaimana cara memasang .apk di Android? Apakah aman?',
-    answer: 'Unduh hanya dari situs resmi Valua, buka file .apk, lalu izinkan "Instal aplikasi dari sumber ini" bila diminta Android. Ini instalasi langsung, bukan lewat Play Store. Sebelum memasang, cocokkan checksum SHA-256 di halaman ini dengan hasil pemeriksaan file bila kamu ingin memastikan keasliannya.',
-  },
-  {
-    question: 'Bagaimana cara memasang .exe di Windows? Kenapa muncul SmartScreen?',
-    answer: 'Unduh file .exe dari situs resmi lalu jalankan. Karena aplikasi ini didistribusikan langsung tanpa penandatanganan toko aplikasi, Windows SmartScreen bisa muncul. Periksa dulu checksum SHA-256, lalu pilih More info → Run hanya bila cocok. Valua untuk Windows memerlukan Microsoft Edge WebView2 yang umumnya sudah terpasang di Windows 10/11.',
-  },
-  {
-    question: 'Apakah Windows saya bisa menjalankan Valua?',
-    answer: 'Bisa bila memakai Windows 10 atau Windows 11 64-bit dengan Microsoft Edge WebView2 terpasang. Bila WebView2 belum ada, Windows akan mengarahkan ke pemasangannya saat aplikasi pertama kali dibuka.',
-  },
-  {
-    question: 'Bagaimana cara memperbarui aplikasi ke versi terbaru?',
-    answer: 'Cek nomor versi di bagian Download Resmi. Bila lebih baru dari versi terpasang, ekspor backup JSON dulu, unduh file baru, periksa checksum, lalu pasang. Untuk Android, memasang versi baru di atas versi lama biasanya langsung memperbarui data; untuk Windows, jalankan installer terbaru.',
-  },
-  {
-    question: 'Apa yang harus saya lakukan bila ada biaya yang terlewat?',
-    answer: 'Tambahkan baris bahan, kemasan, atau overhead yang kurang di produk yang bersangkutan. HPP per unit dan seluruh harga rekomendasi per kanal akan dihitung ulang otomatis.',
   },
 ]
 
