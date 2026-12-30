@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import {
   CHANGELOG,
   CHANNEL_PRESETS,
@@ -134,22 +134,30 @@ function Header() {
   )
 }
 
+function delay(s: number): CSSProperties {
+  return { '--d': `${s}s` } as CSSProperties
+}
+
+function rowDelay(s: number): CSSProperties {
+  return { '--rd': `${s}s` } as CSSProperties
+}
+
 function Hero({ manifest }: { manifest: Manifest }) {
   return (
     <section id="top" className="relative overflow-hidden pb-[88px] pt-[96px]">
-      <div className="hero-glow" aria-hidden="true" />
-      <div className="container-valua relative flex flex-col items-center gap-[26px] text-center reveal">
-        <img className="hero-mascot" src={mascot} width={148} height={160} alt="" aria-hidden="true" />
-        <span className="eyebrow">Valua {manifest.version} · Gratis untuk UMKM</span>
-        <h1 className="h1-display max-w-[1120px] text-main">
+      <div className="hero-glow live" aria-hidden="true" />
+      <div className="container-valua relative flex flex-col items-center gap-[26px] text-center">
+        <img className="hero-mascot live r" src={mascot} width={148} height={160} alt="" aria-hidden="true" />
+        <span className="eyebrow r" style={delay(0.06)}>Valua {manifest.version} · Gratis untuk UMKM</span>
+        <h1 className="h1-display max-w-[1120px] text-main r r-blur" style={delay(0.12)}>
           Hitung HPP &amp; Harga Jual
           <br className="hidden sm:block" /> Aman untuk Seluruh UMKM
         </h1>
-        <p className="lede max-w-[760px]">
+        <p className="lede max-w-[760px] r" style={delay(0.2)}>
           Aplikasi Android &amp; Windows untuk menghitung modal riil per unit, membandingkan potongan ojol dan
           marketplace, serta menjaga margin tetap aman.
         </p>
-        <div className="flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-3.5">
+        <div className="flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-3.5 r" style={delay(0.26)}>
           <a href="#download" className="pill pill-primary no-underline sm:w-auto">
             Unduh Android (.apk)
           </a>
@@ -170,7 +178,8 @@ function Hero({ manifest }: { manifest: Manifest }) {
 function ProductShowcase() {
   return (
     <div
-      className="showcase-glow mt-6 h-[300px] w-full max-w-[1120px] overflow-hidden rounded-[30px] border border-surface-border bg-surface-card sm:h-[400px]"
+      className="showcase-glow r mt-6 h-[300px] w-full max-w-[1120px] overflow-hidden rounded-[30px] border border-surface-border bg-surface-card sm:h-[400px]"
+      style={delay(0.32)}
       role="img"
       aria-label="Ilustrasi tampilan Valua: HPP Kopi Susu 1 Liter Rp 8.500 per porsi dan perbandingan harga jual per kanal penjualan"
     >
@@ -181,10 +190,10 @@ function ProductShowcase() {
           <div className="text-[11px] text-secondary">HPP per porsi</div>
           <div className="mt-6 flex flex-col gap-2.5">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-[34px] rounded-[10px] bg-surface-raised" />
+              <div key={i} className="showcase-row h-[34px] rounded-[10px] bg-surface-raised" style={rowDelay(0.15 + i * 0.07)} />
             ))}
           </div>
-          <div className="mt-4 flex h-[30px] items-center justify-center rounded-full bg-[#12301D] text-[11px] font-semibold text-success">
+          <div className="badge-pop mt-4 flex h-[30px] items-center justify-center rounded-full bg-[#12301D] text-[11px] font-semibold text-success">
             Margin aman ✓
           </div>
         </div>
@@ -197,10 +206,11 @@ function ProductShowcase() {
               { name: 'GoFood', price: 'Rp 16.500', safe: false },
               { name: 'Shopee', price: 'Rp 13.500', safe: false },
               { name: 'TikTok Shop', price: 'Rp 13.500', safe: false },
-            ].map((row) => (
+            ].map((row, i) => (
               <div
                 key={row.name}
-                className={`flex h-[50px] items-center justify-between rounded-[12px] px-4 text-[13px] font-semibold ${
+                style={rowDelay(0.2 + i * 0.08)}
+                className={`showcase-row flex h-[50px] items-center justify-between rounded-[12px] px-4 text-[13px] font-semibold ${
                   row.safe ? 'bg-[#12301D] text-success' : 'bg-surface-raised text-main'
                 }`}
               >
@@ -221,9 +231,9 @@ function ProductShowcase() {
 function SectionHead({ kick, title, lede }: { kick: string; title: string; lede?: string }) {
   return (
     <div className="section-head">
-      <span className="eyebrow">{kick}</span>
-      <h2 className="h2-section max-w-[960px] text-main">{title}</h2>
-      {lede && <p className="lede max-w-[720px]">{lede}</p>}
+      <span className="eyebrow r">{kick}</span>
+      <h2 className="h2-section max-w-[960px] text-main r r-blur" style={delay(0.06)}>{title}</h2>
+      {lede && <p className="lede max-w-[720px] r" style={delay(0.12)}>{lede}</p>}
     </div>
   )
 }
@@ -239,7 +249,7 @@ function Features() {
         />
 
         <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-6">
-          <article className="card card-hover relative min-h-[300px] p-8 lg:col-span-6">
+          <article className="card card-hover r relative min-h-[300px] p-8 lg:col-span-6">
             <h3 className="max-w-[460px] text-[24px] font-bold tracking-tight text-main sm:text-[28px]">
               Hitung HPP per unit, langsung berubah
             </h3>
@@ -251,26 +261,27 @@ function Features() {
                 ['Bahan baku', 'Rp 59.000'],
                 ['Kemasan & packing', 'Rp 17.500'],
                 ['Overhead batch', 'Rp 8.500'],
-              ].map(([label, value]) => (
-                <div key={label} className="nested flex h-[52px] items-center justify-between px-4 text-[15px]">
+              ].map(([label, value], i) => (
+                <div key={label} style={rowDelay(0.1 + i * 0.08)} className="showcase-row nested flex h-[52px] items-center justify-between px-4 text-[15px]">
                   <span className="text-main">{label}</span>
                   <span className="font-semibold text-main">{value}</span>
                 </div>
               ))}
-              <div className="pt-1 text-right text-[18px] font-bold text-success">HPP / porsi · Rp 8.500</div>
+              <div className="badge-pop pt-1 text-right text-[18px] font-bold text-success">HPP / porsi · Rp 8.500</div>
             </div>
           </article>
 
-          <article className="card card-hover p-8 lg:col-span-3">
+          <article className="card card-hover r p-8 lg:col-span-3" style={delay(0.06)}>
             <h3 className="text-[24px] font-bold tracking-tight text-main sm:text-[26px]">Konversi satuan otomatis</h3>
             <p className="mt-4 text-[16px] leading-[1.5] text-secondary">
               Grosir per meter, liter, atau lusin dipecah ke modal per pcs tanpa hitung manual.
             </p>
             <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {['kg ↔ g ↔ ons', 'L ↔ ml', 'm ↔ cm', 'pcs ↔ lusin ↔ kodi'].map((unit) => (
+              {['kg ↔ g ↔ ons', 'L ↔ ml', 'm ↔ cm', 'pcs ↔ lusin ↔ kodi'].map((unit, i) => (
                 <div
                   key={unit}
-                  className="nested flex h-[48px] items-center justify-center text-center text-[14px] font-semibold text-main"
+                  style={rowDelay(0.12 + i * 0.06)}
+                  className="showcase-row nested flex h-[48px] items-center justify-center text-center text-[14px] font-semibold text-main"
                 >
                   {unit}
                 </div>
@@ -278,7 +289,7 @@ function Features() {
             </div>
           </article>
 
-          <article className="card card-hover p-8 lg:col-span-3">
+          <article className="card card-hover r p-8 lg:col-span-3" style={delay(0.12)}>
             <h3 className="text-[24px] font-bold tracking-tight text-main sm:text-[26px]">
               Bandingkan 7 kanal penjualan
             </h3>
@@ -290,7 +301,8 @@ function Features() {
                 (row, i) => (
                   <div
                     key={row}
-                    className={`flex h-[34px] items-center rounded-[10px] px-4 text-[13px] font-semibold ${
+                    style={rowDelay(0.12 + i * 0.07)}
+                    className={`showcase-row flex h-[34px] items-center rounded-[10px] px-4 text-[13px] font-semibold ${
                       i === 0 ? 'bg-[#12301D] text-success' : 'bg-surface-raised text-main'
                     }`}
                   >
@@ -316,8 +328,8 @@ function Features() {
               title: 'Penyimpanan lokal & backup v2',
               body: 'Simpan produk dan Master Bahan secara offline, duplikat menu, salin ringkasan ke WhatsApp, serta ekspor/impor JSON tanpa akun.',
             },
-          ].map((item) => (
-            <div key={item.title} className="card p-7">
+          ].map((item, i) => (
+            <div key={item.title} className="card card-hover r p-7" style={delay(i * 0.07)}>
               <h3 className="text-[20px] font-bold text-main">{item.title}</h3>
               <p className="mt-3 text-[15px] leading-[1.55] text-secondary">{item.body}</p>
             </div>
@@ -339,7 +351,7 @@ function StepsSection() {
         />
         <ol className="mt-12 flex flex-col gap-4">
           {STEPS.map((step, i) => (
-            <li key={step.title} className="card flex items-center gap-[18px] p-6 sm:px-[26px]">
+            <li key={step.title} className="card card-hover r flex items-center gap-[18px] p-6 sm:px-[26px]" style={delay(i * 0.06)}>
               <span className="step-bubble" aria-hidden="true">
                 {i + 1}
               </span>
@@ -365,7 +377,7 @@ function WorkedExample() {
           lede="Contoh ini memakai angka yang sama dengan kasus uji bersama (golden test) Flutter dan Rust agar hasil di kedua aplikasi identik."
         />
 
-        <div className="card mt-12 p-7 sm:p-10">
+        <div className="card r mt-12 p-7 sm:p-10">
           <h3 className="text-[24px] font-bold text-main">Kopi Susu 1 Liter · batch 10 porsi</h3>
           <p className="mt-2 text-[15px] text-secondary">
             Target uang bersih diterima: <strong className="text-main">Rp 12.000 per porsi</strong>. Pembulatan ke atas
@@ -498,7 +510,7 @@ function WorkedExample() {
           <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-[20px] border border-surface-border bg-surface-raised p-5">
               <div className="flex items-center gap-2 text-[15px] font-semibold text-danger">
-                <span aria-hidden="true">●</span> Contoh peringatan merah
+                <span className="pulse-dot live" aria-hidden="true">●</span> Contoh peringatan merah
               </div>
               <p className="mt-2 text-[14px] leading-[1.6] text-secondary">
                 Bila kamu menjual Rp 12.000 di kanal dengan komisi 20% + biaya tetap Rp 2.000, uang bersihnya hanya Rp
@@ -532,7 +544,7 @@ function Documentation() {
           lede="Pilih sektor usahamu, cek tabel konversi satuan, dan cari arti istilah yang muncul di aplikasi."
         />
 
-        <div id="sektor" className="card mt-12 p-7 sm:p-10">
+        <div id="sektor" className="card r mt-12 p-7 sm:p-10">
           <h3 className="text-[24px] font-bold text-main">Panduan per sektor</h3>
           <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Panduan per sektor">
             {SECTOR_GUIDES.map((item) => (
@@ -553,7 +565,7 @@ function Documentation() {
               </button>
             ))}
           </div>
-          <div id="sector-panel" role="tabpanel" className="mt-6 rounded-[20px] bg-surface-raised p-6">
+          <div id="sector-panel" key={sector.id} role="tabpanel" className="panel-fade mt-6 rounded-[20px] bg-surface-raised p-6">
             <h4 className="text-[18px] font-bold text-main">{sector.label}</h4>
             <p className="mt-3 text-[15px] font-semibold text-secondary">Yang sering terlewat dicatat:</p>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15px] text-secondary">
@@ -568,7 +580,7 @@ function Documentation() {
           </div>
         </div>
 
-        <div id="konversi" className="card mt-6 p-7 sm:p-10">
+        <div id="konversi" className="card r mt-6 p-7 sm:p-10">
           <h3 className="text-[24px] font-bold text-main">Tabel konversi satuan yang didukung</h3>
           <div className="mt-6 overflow-x-auto">
             <table className="data-table min-w-[560px]">
@@ -595,7 +607,7 @@ function Documentation() {
           </p>
         </div>
 
-        <div id="glosarium" className="card mt-6 p-7 sm:p-10">
+        <div id="glosarium" className="card r mt-6 p-7 sm:p-10">
           <h3 className="text-[24px] font-bold text-main">Glosarium</h3>
           <dl className="mt-6 grid grid-cols-1 gap-x-10 gap-y-0 md:grid-cols-2">
             {GLOSSARY.map((item) => (
@@ -607,7 +619,7 @@ function Documentation() {
           </dl>
         </div>
 
-        <div id="preset-kanal" className="card mt-6 p-7 sm:p-10">
+        <div id="preset-kanal" className="card r mt-6 p-7 sm:p-10">
           <h3 className="text-[24px] font-bold text-main">Preset komisi awal (semuanya bisa diedit)</h3>
           <p className="mt-2 text-[15px] text-secondary">
             Tarif kemitraan tiap toko dan promo bisa berbeda. Selalu sesuaikan dengan dashboard tokomu sebelum menetapkan
@@ -658,8 +670,8 @@ function PrivacySection() {
               title: 'Gratis di MVP',
               body: 'Seluruh fitur inti gratis selama fase validasi komunitas, tanpa langganan.',
             },
-          ].map((tile) => (
-            <div key={tile.title} className="card rounded-tile p-8">
+          ].map((tile, i) => (
+            <div key={tile.title} className="card card-hover r rounded-tile p-8" style={delay(i * 0.07)}>
               <h3 className="text-[23px] font-bold text-main">{tile.title}</h3>
               <p className="mt-3 text-[16px] leading-[1.5] text-secondary">{tile.body}</p>
             </div>
@@ -759,8 +771,10 @@ function DownloadSection({ manifest }: { manifest: Manifest }) {
         />
 
         <div className="mt-9 grid grid-cols-1 gap-6 md:grid-cols-2">
-          {manifest.platforms.map((item) => (
-            <DownloadCard key={item.platform} item={item} onCopied={() => {}} />
+          {manifest.platforms.map((item, i) => (
+            <div key={item.platform} className="r" style={delay(i * 0.08)}>
+              <DownloadCard item={item} onCopied={() => {}} />
+            </div>
           ))}
         </div>
 
@@ -810,7 +824,7 @@ function FaqSection() {
     <section id="faq" className="section-space">
       <div className="container-valua">
         <SectionHead kick="Pertanyaan Umum" title="Pertanyaan yang sering muncul." />
-        <div className="mt-9">
+        <div className="mt-9 r">
           {FAQ.map((item) => (
             <details key={item.question} className="faq-item">
               <summary>
@@ -834,7 +848,7 @@ function ChangelogSection() {
       <div className="container-valua">
         <SectionHead kick="Riwayat Versi" title="Changelog & kebijakan privasi." />
         <div className="mt-9 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="card p-7 sm:p-8">
+          <div className="card r p-7 sm:p-8">
             <h3 className="text-[22px] font-bold text-main">Changelog</h3>
             {CHANGELOG.map((entry) => (
               <div key={entry.version} className="mt-5">
@@ -851,7 +865,7 @@ function ChangelogSection() {
             ))}
           </div>
 
-          <div className="card p-7 sm:p-8">
+          <div className="card r p-7 sm:p-8" style={delay(0.08)}>
             <h3 className="text-[22px] font-bold text-main">Kebijakan privasi &amp; disclaimer</h3>
             <div className="mt-5 space-y-4 text-[15px] leading-[1.65] text-secondary">
               <p>
@@ -955,6 +969,45 @@ export default function App() {
       controller.abort()
     }
   }, [])
+
+  useEffect(() => {
+    const revealEls = [...document.querySelectorAll('.r')]
+    const liveEls = [...document.querySelectorAll('.live')]
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (reduce || !('IntersectionObserver' in window)) {
+      revealEls.forEach((el) => el.classList.add('in'))
+      return
+    }
+
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in')
+            revealObserver.unobserve(entry.target)
+          }
+        })
+      },
+      { rootMargin: '0px 0px -8% 0px' },
+    )
+    revealEls.forEach((el) => revealObserver.observe(el))
+
+    const liveObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          entry.target.classList.toggle('paused', !entry.isIntersecting)
+        })
+      },
+      { rootMargin: '60px' },
+    )
+    liveEls.forEach((el) => liveObserver.observe(el))
+
+    return () => {
+      revealObserver.disconnect()
+      liveObserver.disconnect()
+    }
+  }, [manifest.platforms.length])
 
   return (
     <>

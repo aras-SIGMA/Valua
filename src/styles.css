@@ -30,6 +30,7 @@
   --radius-tile: 28px;
   --radius-step: 24px;
   --ease-out-soft: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.5, .5, 1);
 }
 
 :root {
@@ -152,6 +153,11 @@ summary:focus-visible {
   animation: mascot-bob 4.5s ease-in-out infinite;
 }
 
+.live.paused,
+.live.paused * {
+  animation-play-state: paused !important;
+}
+
 @keyframes mascot-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
@@ -245,10 +251,53 @@ summary:focus-visible {
   height: 560px;
   pointer-events: none;
   background: radial-gradient(min(800px, 60%) 360px at 50% 40%, rgba(62, 224, 155, 0.22), rgba(11, 138, 91, 0.10) 45%, transparent 75%);
+  animation: glow-breathe 6s ease-in-out infinite alternate;
+}
+
+@keyframes glow-breathe {
+  from { opacity: 0.72; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1.06); }
 }
 
 .showcase-glow {
   box-shadow: 0 60px 140px -60px rgba(22, 196, 127, 0.35);
+}
+
+.r.in .showcase-row {
+  animation: row-slide .6s var(--ease-out-soft) var(--rd, 0s) both;
+}
+
+.r.in .badge-pop {
+  animation: badge-pop .55s var(--ease-spring) .45s both;
+}
+
+.pulse-dot {
+  display: inline-block;
+  animation: pulse-dot 2.4s ease-in-out infinite;
+}
+
+@keyframes row-slide {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes badge-pop {
+  from { opacity: 0; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+@keyframes panel-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.panel-fade {
+  animation: panel-fade .3s var(--ease-out-soft) both;
 }
 
 .step-bubble {
@@ -316,6 +365,10 @@ summary:focus-visible {
   max-width: 780px;
 }
 
+.faq-item[open] .faq-answer {
+  animation: panel-fade .28s var(--ease-out-soft) both;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -364,6 +417,25 @@ summary:focus-visible {
   font-weight: 600;
 }
 
+.r {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity .85s var(--ease-out-soft), transform .85s var(--ease-out-soft);
+  transition-delay: var(--d, 0s);
+}
+
+.r-blur {
+  filter: blur(8px);
+  transition: opacity .9s var(--ease-out-soft), transform .9s var(--ease-out-soft), filter .9s var(--ease-out-soft);
+  transition-delay: var(--d, 0s);
+}
+
+.r.in {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
 @keyframes reveal {
   from {
     opacity: 0;
@@ -382,6 +454,12 @@ summary:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .r, .r-blur {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
   }
   *, *::before, *::after {
     animation: none !important;
