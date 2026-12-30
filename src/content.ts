@@ -153,22 +153,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '29 Des 2026',
     platforms: 'Android & Windows (Beta)',
     changes: [
-      'Baru: Mode Cek Harga Pasar (Kalkulator Balik) di tab Kanal untuk menguji uang bersih, untung, dan margin riil (%) dari harga jual pasar/kompetitor',
-      'Baru: Bank Harga Bahan (Master Bahan) dengan update harga otomatis ke seluruh produk tertaut (cascade recalculate) dan badge peringatan Margin tipis',
-      'Dukungan backup JSON v2.0.0 (produk + Master Bahan) dengan kompatibilitas penuh impor backup v1.0.0 serta auto-unlink aman saat bahan dihapus',
-      'Hardening keamanan & stabilitas: proteksi anti-crash PPN + komisi >= 100%, batas file impor 2 MB, atomic write di Windows, dan HTTP Security Headers di web',
-    ],
-  },
-  {
-    version: '1.0.0',
-    date: '27 Des 2026',
-    platforms: 'Android & Windows',
-    changes: [
-      'Hitung HPP per unit/porsi/paket dari bahan, kemasan, dan overhead batch',
-      'Konversi satuan otomatis (berat, volume, panjang, jumlah)',
-      'Simulasi harga jual 7 kanal + Custom, dengan PPN 11% atas komisi dan pembulatan psikologis',
-      'Peringatan margin tipis, penyimpanan lokal, duplikat produk, salin ringkasan, ekspor/impor JSON',
-      'AI Smart Paste (opsional) dengan penanda perlu_cek dan pemroses cadangan lokal',
+      'Alur hitung HPP 3 langkah (Biaya produksi → Hasil produksi → Target untung) dengan tombol tambah per kelompok (+ Bahan, + Kemasan, + Overhead), konversi satuan otomatis, dan pemroses tempel catatan belanja offline (penanda perlu_cek)',
+      'Mode Cek Harga Pasar (Kalkulator Balik) di tab Kanal untuk menguji uang bersih, untung, dan margin riil (%) dari harga jual pasar/kompetitor, lengkap dengan tampilan tabel 2×4 di Android dan opsi PPN 11% atas komisi',
+      'Bank Harga Bahan (Master Bahan) di tab Bahan: ubah harga satu bahan untuk menghitung ulang HPP seluruh produk tertaut secara otomatis, dengan badge peringatan Margin tipis dan auto-unlink aman saat bahan dihapus',
+      'Tampilan baru Soft Green Frosted (font Manrope, navigasi tab atas di Windows, tema dasar terang) dengan tombol toggle tema Gelap/Terang beranimasi circular reveal',
+      'Menu Cadangan & Pindah Data (menyimpan produk + Master Bahan, kompatibel memuat salinan v1.0.0) serta penguatan keamanan: proteksi validasi PPN + komisi >= 100%, batas file impor 2 MB, dan penyimpanan atomik di Windows',
     ],
   },
 ]
